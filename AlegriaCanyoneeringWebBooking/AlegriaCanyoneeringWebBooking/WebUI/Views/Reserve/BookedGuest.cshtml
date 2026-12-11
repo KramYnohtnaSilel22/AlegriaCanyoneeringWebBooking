@@ -274,8 +274,8 @@
                         <label class="form-label fw-bold text-dark" style="font-size: 0.85rem;">
                             Select Operator
                         </label>
-                        <select class="form-select" id="editOperatorSelect" name="operatorId" style="border-radius: 10px; font-size: 0.9rem; padding: 0.6rem 0.85rem;">
-                            <option value="">-- No Operator --</option>
+                        <select class="form-select" id="editOperatorSelect" name="operatorId" required style="border-radius: 10px; font-size: 0.9rem; padding: 0.6rem 0.85rem;">
+                            <option value="" disabled selected>-- Select Operator --</option>
                         </select>
                         <div class="form-text" style="font-size: 0.75rem;">
                             All guests in this batch will be updated to the selected operator.
@@ -734,14 +734,20 @@
                 $('#editOperatorCurrentDisplay').text(currentOpName);
 
                 loadOperatorsList(function (ops) {
-                    var optionsHtml = '<option value="">-- No Operator --</option>';
+                    var hasSelected = false;
+                    var itemHtml = '';
                     ops.forEach(function (op) {
                         var opId = op.id || op.Id;
-                        var opName = op.name || op.Name;
-                        var isSelected = (currentOpId && String(opId) === String(currentOpId)) ? ' selected' : '';
-                        optionsHtml += '<option value="' + opId + '"' + isSelected + '>' + opName + '</option>';
+                        var opName = String(op.name || op.Name || '').trim();
+                        if (!opName || opName.toLowerCase() === 'no operator' || opName.toLowerCase() === 'na') {
+                            return;
+                        }
+                        var isSelected = (currentOpId && String(opId) === String(currentOpId));
+                        if (isSelected) hasSelected = true;
+                        itemHtml += '<option value="' + opId + '"' + (isSelected ? ' selected' : '') + '>' + opName + '</option>';
                     });
-                    $('#editOperatorSelect').html(optionsHtml);
+                    var placeholderHtml = '<option value="" disabled' + (hasSelected ? '' : ' selected') + '>-- Select Operator --</option>';
+                    $('#editOperatorSelect').html(placeholderHtml + itemHtml);
 
                     var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editOperatorModal'));
                     modal.show();
@@ -757,6 +763,11 @@
 
                 var batchCode = $('#editOperatorBatchCode').val();
                 var operatorId = $('#editOperatorSelect').val();
+                if (!operatorId) {
+                    showToast('Please select an operator.', 'warning');
+                    $btn.prop('disabled', false).html(originalHtml);
+                    return;
+                }
                 var token = $('#__AjaxAntiForgeryForm input[name="__RequestVerificationToken"]').val();
 
                 $.ajax({

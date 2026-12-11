@@ -1,4 +1,4 @@
-﻿
+
 using AlegriaCanyoneeringWebBooking.Helpers;
 using AlegriaCanyoneeringWebBooking.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -13,11 +13,52 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
     [Authorize(Roles = "Super Admin,Admin")]
     public class OperatorsController : Controller
     {
+        private const string DefaultBusinessName = "No Operator";
         private readonly ApplicationDbContext _context;
+        private readonly IAppCacheService? _appCache;
 
-        public OperatorsController(ApplicationDbContext context)
+        public OperatorsController(ApplicationDbContext context, IAppCacheService? appCache = null)
         {
             _context = context;
+            _appCache = appCache;
+        }
+
+        private static string NormalizeBusinessName(string? value)
+        {
+            var trimmed = value?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) ||
+                trimmed.Equals(DefaultBusinessName, StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("NA", StringComparison.OrdinalIgnoreCase))
+            {
+                return DefaultBusinessName;
+            }
+            return trimmed;
+        }
+
+        private async Task<List<string>> GetBusinessNameSuggestionsAsync()
+        {
+            var fromOperatorLists = await _context.OperatorLists
+                .AsNoTracking()
+                .Where(o => o.Status == 1 && !string.IsNullOrWhiteSpace(o.BusinessName))
+                .Select(o => o.BusinessName)
+                .ToListAsync();
+
+            var fromUsers = await _context.Operators
+                .AsNoTracking()
+                .Where(o => !string.IsNullOrWhiteSpace(o.BusinessName))
+                .Select(o => o.BusinessName!)
+                .ToListAsync();
+
+            return fromOperatorLists
+                .Concat(fromUsers)
+                .Select(name => name?.Trim() ?? string.Empty)
+                .Where(name =>
+                    !string.IsNullOrWhiteSpace(name) &&
+                    !name.Equals(DefaultBusinessName, StringComparison.OrdinalIgnoreCase) &&
+                    !name.Equals("NA", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         [HttpPost]
@@ -79,7 +120,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                         id = o.Id,
                         ownerName = o.Name ?? "",
                         gender = o.Gender ?? "",
-                        businessName = o.BusinessName ?? "",
+                        businessName = string.IsNullOrWhiteSpace(o.BusinessName) ? DefaultBusinessName : o.BusinessName,
                         age = o.Age,
                         username = o.Username ?? "",
                         emailAddress = o.EmailAddress ?? "",
@@ -174,9 +215,10 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
         // GET: Operators/Create 
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            var currentUserRole = User.FindFirst("Role")?.Value;
+            var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value
+                               ?? User.FindFirst("Role")?.Value;
 
             if (currentUserRole == "Super Admin")
             {
@@ -192,8 +234,9 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             }
 
             ViewBag.GenderList = new SelectList(new[] { "Male", "Female" });
+            ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
             ViewData["Action"] = "Create";
-            return PartialView("_CreatePartial", new Operator());
+            return PartialView("_CreatePartial", new Operator { BusinessName = string.Empty });
         }
 
         // POST: Operators/Create - Handle AJAX Form Submission
@@ -201,7 +244,8 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("Name,BusinessName,Age,Gender,Username,Password,EmailAddress,RoleId")] Operator op)
         {
-            var currentUserRole = User.FindFirst("Role")?.Value;
+            var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value
+                               ?? User.FindFirst("Role")?.Value;
 
             if (currentUserRole != "Super Admin" && currentUserRole != "Admin")
             {
@@ -210,11 +254,8 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
             if (ModelState.IsValid)
             {
-                // Set BusinessName default if empty
-                if (string.IsNullOrWhiteSpace(op.BusinessName))
-                {
-                    op.BusinessName = "No Operator";
-                }
+                // Default blank BusinessName to "No Operator"; otherwise save trimmed input
+                op.BusinessName = NormalizeBusinessName(op.BusinessName);
 
                 // Role validation for Admin
                 if (currentUserRole == "Admin")
@@ -234,6 +275,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                         ModelState.AddModelError("RoleId", "Invalid role selected.");
                         ViewData["RoleId"] = new SelectList(_context.Roles, "RoleId", "Name", op.RoleId);
                         ViewBag.GenderList = new SelectList(new[] { "Male", "Female" });
+                        ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
                         ViewData["Action"] = "Create";
                         return PartialView("_CreatePartial", op);
                     }
@@ -251,6 +293,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                         ViewData["RoleId"] = new SelectList(_context.Roles.Where(r => r.Name == "Operator"), "RoleId", "Name");
 
                     ViewBag.GenderList = new SelectList(new[] { "Male", "Female" });
+                    ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
                     ViewData["Action"] = "Create";
                     return PartialView("_CreatePartial", op);
                 }
@@ -260,6 +303,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 _context.Add(op);
                 await _context.SaveChangesAsync();
+                _appCache?.InvalidateOperators();
 
                 return Json(new { success = true, message = $"User '{op.Name}' created successfully!" });
             }
@@ -271,6 +315,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                 ViewData["RoleId"] = new SelectList(_context.Roles.Where(r => r.Name == "Operator"), "RoleId", "Name");
 
             ViewBag.GenderList = new SelectList(new[] { "Male", "Female" });
+            ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
             ViewData["Action"] = "Create";
             return PartialView("_CreatePartial", op);
         }
@@ -315,6 +360,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
             ViewData["RoleId"] = new SelectList(availableRoles, "RoleId", "Name", op.RoleId);
             ViewBag.GenderList = new SelectList(new[] { "Male", "Female" }, op.Gender);
+            ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
 
             return PartialView("_EditPartial", op);
         }
@@ -362,6 +408,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                     IQueryable<Role> availableRoles = _context.Roles;
                     ViewData["RoleId"] = new SelectList(availableRoles, "RoleId", "Name", op.RoleId);
                     ViewBag.GenderList = new SelectList(new[] { "Male", "Female" }, op.Gender);
+                    ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
 
                     ModelState.AddModelError("RoleId", "Invalid role selected.");
                     return PartialView("_EditPartial", op);
@@ -384,13 +431,14 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 ViewData["RoleId"] = new SelectList(availableRoles, "RoleId", "Name", op.RoleId);
                 ViewBag.GenderList = new SelectList(new[] { "Male", "Female" }, op.Gender);
+                ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
 
                 return PartialView("_EditPartial", op);
             }
 
-            // 🔹 Update fields
+            // 🔹 Update fields (blank BusinessName defaults to "No Operator")
             existing.Name = op.Name;
-            existing.BusinessName = op.BusinessName;
+            existing.BusinessName = NormalizeBusinessName(op.BusinessName);
             existing.Age = op.Age;
             existing.Gender = op.Gender;
             existing.Username = op.Username;
@@ -402,6 +450,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+                _appCache?.InvalidateOperators();
                 return Json(new { success = true, message = "Operator updated successfully!" });
             }
             catch (Exception)
@@ -413,6 +462,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 ViewData["RoleId"] = new SelectList(availableRoles, "RoleId", "Name", op.RoleId);
                 ViewBag.GenderList = new SelectList(new[] { "Male", "Female" }, op.Gender);
+                ViewBag.BusinessNameOptions = await GetBusinessNameSuggestionsAsync();
 
                 ModelState.AddModelError("", "An error occurred while saving changes.");
                 return PartialView("_EditPartial", op);
@@ -522,6 +572,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 _context.Operators.Remove(op);
                 await _context.SaveChangesAsync();
+                _appCache?.InvalidateOperators();
 
                 return Json(new { success = true, message = $"User '{op.Name}' deleted successfully." });
             }

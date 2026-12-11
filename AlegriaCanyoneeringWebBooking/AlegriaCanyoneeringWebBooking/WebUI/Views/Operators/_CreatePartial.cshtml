@@ -1,4 +1,12 @@
-﻿@model AlegriaCanyoneeringWebBooking.Models.Operator
+@model AlegriaCanyoneeringWebBooking.Models.Operator
+@{
+    var businessNameOptions = ViewBag.BusinessNameOptions as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var displayBusinessName = string.IsNullOrWhiteSpace(Model?.BusinessName) ||
+        Model.BusinessName.Equals("No Operator", StringComparison.OrdinalIgnoreCase) ||
+        Model.BusinessName.Equals("NA", StringComparison.OrdinalIgnoreCase)
+        ? ""
+        : Model.BusinessName;
+}
 
 <style>
     @@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
@@ -115,6 +123,14 @@
             transform: none;
             cursor: not-allowed;
         }
+
+    .opf-hint {
+        font-size: 0.74rem;
+        color: #64748b;
+        margin-top: 0.3rem;
+        display: block;
+        line-height: 1.35;
+    }
 </style>
 
 <form asp-action="Create" method="post" novalidate class="opf-form">
@@ -134,8 +150,21 @@
             </div>
             <div class="col-md-6">
                 <div class="opf-field">
-                    <label class="opf-label">Business Name</label>
-                    <input asp-for="BusinessName" class="opf-input" placeholder="e.g. Adventure Co." />
+                    <label class="opf-label" for="BusinessName">Business Name</label>
+                    <input id="BusinessName"
+                           name="BusinessName"
+                           value="@displayBusinessName"
+                           list="operatorBusinessOptions"
+                           class="opf-input"
+                           placeholder="Leave blank for No Operator"
+                           autocomplete="off" />
+                    <datalist id="operatorBusinessOptions">
+                        @foreach (var opt in businessNameOptions)
+                        {
+                            <option value="@opt"></option>
+                        }
+                    </datalist>
+                    <span class="opf-hint">Optional — choose an operator or type your own. Blank defaults to <strong>No Operator</strong>.</span>
                 </div>
             </div>
             <div class="col-md-4">

@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Users";
 }
 
@@ -318,7 +318,8 @@
                 columns: [
                     { data: 'ownerName',     orderable: false, searchable: false,
                       render: d => `<span class="fw-semibold">${d || '—'}</span>` },
-                    { data: 'businessName',  orderable: false, searchable: false, defaultContent: '—' },
+                    { data: 'businessName',  orderable: false, searchable: false,
+                      render: d => (d && d.trim()) ? d : 'No Operator' },
                     { data: 'username',      orderable: false, searchable: false },
                     { data: 'emailAddress',  orderable: false, searchable: false, defaultContent: '—' },
                     { data: 'gender',        orderable: false, searchable: false, defaultContent: '—' },
@@ -408,6 +409,11 @@
                     url: form.attr('action'), type: 'POST',
                     data: formData, processData: false, contentType: false,
                     success: function (res) {
+                        if (typeof res === 'string') {
+                            $('#opModalContent').html(res);
+                            showToast('Please check the highlighted fields.', 'warning');
+                            return;
+                        }
                         if (res.success) {
                             bootstrap.Modal.getInstance(document.getElementById('opModal'))?.hide();
                             table.ajax.reload(null, false);

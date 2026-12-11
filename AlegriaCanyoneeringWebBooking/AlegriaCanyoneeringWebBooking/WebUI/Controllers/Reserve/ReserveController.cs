@@ -673,10 +673,21 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         [HttpGet]
         public async Task<IActionResult> GetOperators()
         {
-            var ops = await _context.Operators
-                .Where(o => !string.IsNullOrEmpty(o.BusinessName) && o.BusinessName != "NA")
+            var allOps = await _context.Operators
+                .AsNoTracking()
+                .Where(o => o.BusinessName != null && o.BusinessName != "")
                 .Select(o => new { o.Id, Name = o.BusinessName })
                 .ToListAsync();
+
+            var ops = allOps
+                .Select(o => new { o.Id, Name = o.Name!.Trim() })
+                .Where(o =>
+                    !string.IsNullOrWhiteSpace(o.Name) &&
+                    !o.Name.Equals("NA", StringComparison.OrdinalIgnoreCase) &&
+                    !o.Name.Equals("No Operator", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             return Json(ops);
         }
 

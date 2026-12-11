@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -424,7 +424,9 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             }
 
             op.Name = model.Name;
-            op.BusinessName = model.BusinessName;
+            op.BusinessName = string.IsNullOrWhiteSpace(model.BusinessName)
+                ? "No Operator"
+                : model.BusinessName.Trim();
             op.Age = model.Age;
             op.Gender = model.Gender;
             op.Username = model.Username;
