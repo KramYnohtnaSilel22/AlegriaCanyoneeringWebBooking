@@ -1,456 +1,1458 @@
 @model GuestDetailsViewModel?
-
+@using System.Text.Json
 @{
     Layout = null;
     var toastMessage = TempData["ToastMessage"] as string;
     var toastType = TempData["ToastType"] as string ?? "info";
-}
+    var hasQueryParam = Context.Request.Query.ContainsKey("qrCodeValue");
+    var showServerToast = !string.IsNullOrWhiteSpace(toastMessage) &&
+                          (hasQueryParam || !string.Equals(toastType, "warning", StringComparison.OrdinalIgnoreCase));
 
+    var isErrorResult = Model == null &&
+                        string.Equals(toastType, "danger", StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(toastMessage);
+
+    var guestName = !string.IsNullOrWhiteSpace(Model?.FullName) ? Model!.FullName : "Guest";
+    var guestInitials = string.Join("", guestName
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(s => char.ToUpperInvariant(s[0])));
+    if (string.IsNullOrEmpty(guestInitials)) guestInitials = "G";
+
+    var hasValidGuestImage = !string.IsNullOrWhiteSpace(Model?.GuestImageBase64) &&
+                             Model!.GuestImageBase64!.Length > "data:image/png;base64,".Length + 16;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Scan Guest Info — Alegria Canyoneering</title>
+    <meta name="theme-color" content="#0a2240" />
+    <title>Guest Check-In — Alegria Canyoneering</title>
+
     <link rel="icon" type="image/jpeg" href="~/images/alegrialogo2025.jpeg" asp-append-version="true" />
     <link rel="shortcut icon" type="image/jpeg" href="~/images/alegrialogo2025.jpeg" />
     <link rel="apple-touch-icon" href="~/images/alegrialogo2025.jpeg" />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
 
     <style>
+        :root {
+            --brand-navy-950: #0a2240;
+            --brand-navy: #0f3460;
+            --brand-navy-mid: #15427a;
+            --brand-blue: #1a6ef5;
+            --brand-blue-soft: #eff6ff;
+            --brand-blue-border: #dbeafe;
+            --brand-amber: #f0a500;
+            --brand-amber-soft: #fef9eb;
+
+            --status-success: #15803d;
+            --status-success-bg: #dcfce7;
+            --status-success-border: #bbf7d0;
+            --status-warning: #b45309;
+            --status-warning-bg: #fef3c7;
+            --status-danger: #b91c1c;
+            --status-danger-bg: #fef2f2;
+            --status-danger-border: #fecaca;
+
+            --surface-canvas: #f4f7fc;
+            --surface-card: #ffffff;
+            --surface-subtle: #f8fafd;
+            --border-card: #e6ecf5;
+            --border-subtle: #dce4f0;
+
+            --ink-primary: #0f172a;
+            --ink-secondary: #475569;
+            --ink-muted: #5b6b80;
+
+            --shadow-card: 0 1px 2px rgba(10, 34, 64, 0.04), 0 6px 20px rgba(10, 34, 64, 0.06);
+        }
+
         *, *::before, *::after {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
         }
 
-        :root {
-            --blue-deep: #0f3460;
-            --blue-mid: #1a6ef5;
-            --blue-light: #4f9cf9;
-            --accent: #f0a500;
-            --success: #22c55e;
-            --danger: #ef4444;
-            --white: #ffffff;
-            --gray-soft: #f4f7fe;
-            --gray-text: #64748b;
-        }
-
         html, body {
             min-height: 100vh;
-            font-family: 'Outfit', sans-serif;
-            background: var(--gray-soft);
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--surface-canvas);
+            color: var(--ink-primary);
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* ── Header ────────────────────────────────────────── */
-        .scan-header {
-            background: linear-gradient(135deg, var(--blue-deep), #1557b0);
-            padding: 0.9rem 1.5rem;
+        body {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
+            flex-direction: column;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--brand-blue);
+            outline-offset: 2px;
+        }
+
+        /* ── Top Terminal Bar ─────────────────────────────────── */
+        .kiosk-bar {
             position: sticky;
             top: 0;
             z-index: 100;
-            box-shadow: 0 2px 12px rgba(15,52,96,0.2);
+            background: var(--brand-navy-950);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+            color: #ffffff;
         }
 
-        .scan-header-brand {
+        .kiosk-bar-inner {
+            max-width: 1040px;
+            margin: 0 auto;
+            height: 62px;
+            padding: 0 1.5rem;
             display: flex;
             align-items: center;
-            gap: 0.65rem;
+            justify-content: space-between;
+            gap: 1rem;
         }
 
-            .scan-header-brand img {
-                width: 36px;
-                height: 36px;
-                border-radius: 50%;
-                border: 2px solid rgba(255,255,255,0.3);
-                object-fit: cover;
-            }
+        .kiosk-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            min-width: 0;
+        }
 
-            .scan-header-brand span {
-                color: #fff;
-                font-weight: 700;
-                font-size: 1rem;
-            }
+        .kiosk-crest {
+            width: 38px;
+            height: 38px;
+            border-radius: 9px;
+            background: #fafafa;
+            padding: 3px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .kiosk-crest img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .kiosk-brand-name {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.15;
+            white-space: nowrap;
+        }
+
+        .kiosk-brand-sub {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.64);
+            margin-top: 2px;
+        }
+
+        .kiosk-brand-sub::before {
+            content: '';
+            width: 12px;
+            height: 2px;
+            border-radius: 2px;
+            background: var(--brand-amber);
+        }
+
+        .kiosk-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-shrink: 0;
+        }
+
+        .kiosk-clock {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.72);
+            font-variant-numeric: tabular-nums;
+            padding-right: 1rem;
+            border-right: 1px solid rgba(255, 255, 255, 0.14);
+        }
 
         .btn-exit {
             display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
-            padding: 0.45rem 1rem;
-            background: rgba(255,255,255,0.15);
-            color: #fff;
-            border: 1px solid rgba(255,255,255,0.3);
+            gap: 0.45rem;
+            padding: 0.46rem 0.95rem;
             border-radius: 8px;
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
             text-decoration: none;
-            font-size: 0.85rem;
+            font-size: 0.83rem;
             font-weight: 600;
-            transition: background 0.2s;
+            transition: background-color 0.16s ease, border-color 0.16s ease;
         }
 
-            .btn-exit:hover {
-                background: rgba(255,255,255,0.25);
-                color: #fff;
-            }
-
-        /* ── Main layout ───────────────────────────────────── */
-        .scan-page {
-            max-width: 520px;
-            margin: 2rem auto;
-            padding: 0 1rem 3rem;
+        .btn-exit:hover {
+            background: rgba(255, 255, 255, 0.17);
+            border-color: rgba(255, 255, 255, 0.34);
+            color: #ffffff;
         }
 
-        .scan-page-title {
-            text-align: center;
-            margin-bottom: 1.5rem;
+        .btn-exit:focus-visible {
+            outline: 2px solid var(--brand-amber);
+            outline-offset: 2px;
         }
 
-            .scan-page-title h2 {
-                font-size: 1.4rem;
-                font-weight: 700;
-                color: var(--blue-deep);
-                margin-bottom: 0.25rem;
-            }
-
-            .scan-page-title p {
-                font-size: 0.85rem;
-                color: var(--gray-text);
-            }
-
-        /* ── Scan form card ─────────────────────────────────── */
-        .scan-card {
-            background: var(--white);
-            border-radius: 18px;
-            padding: 1.5rem;
-            box-shadow: 0 3px 24px rgba(15,52,96,0.09);
-            border: 1px solid #e8edf5;
-            margin-bottom: 1.25rem;
-        }
-
-        .scan-input-wrap {
+        /* ── Main Terminal Workspace ──────────────────────────── */
+        .kiosk-main {
+            flex: 1;
+            width: 100%;
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 2.25rem 1.5rem 3rem;
             display: flex;
-            gap: 0.5rem;
-            align-items: center;
-        }
-
-        .scan-input-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 10px;
-            background: rgba(26,110,245,0.08);
-            display: flex;
-            align-items: center;
+            flex-direction: column;
             justify-content: center;
-            color: var(--blue-mid);
-            font-size: 1.1rem;
+        }
+
+        .kiosk-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+            gap: 1.5rem;
+            align-items: stretch;
+        }
+
+        /* ── Left: Scanner Station Panel ──────────────────────── */
+        .scanner-panel {
+            background: var(--surface-card);
+            border: 1px solid var(--border-card);
+            border-top: 3px solid var(--brand-navy);
+            border-radius: 16px;
+            padding: 1.85rem;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scanner-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.48rem;
+            align-self: flex-start;
+            padding: 0.28rem 0.72rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            background: var(--status-success-bg);
+            color: var(--status-success);
+            border: 1px solid var(--status-success-border);
+            margin-bottom: 1.2rem;
+            transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+
+        .scanner-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--status-success);
             flex-shrink: 0;
         }
 
-        .scan-input-wrap input {
-            flex: 1;
-            padding: 0.7rem 1rem;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 10px;
-            font-family: 'Outfit', sans-serif;
-            font-size: 0.95rem;
-            color: #1e293b;
-            background: #fafbff;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
+        .scanner-status.is-idle {
+            background: var(--status-warning-bg);
+            color: var(--status-warning);
+            border-color: #fde68a;
         }
 
-            .scan-input-wrap input:focus {
-                border-color: var(--blue-mid);
-                box-shadow: 0 0 0 3px rgba(26,110,245,0.1);
-                background: var(--white);
-            }
+        .scanner-status.is-idle .scanner-status-dot {
+            background: var(--brand-amber);
+        }
 
-            .scan-input-wrap input::placeholder {
-                color: #b0bec5;
-            }
+        .scanner-panel h1 {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: clamp(1.55rem, 2.4vw, 1.95rem);
+            font-weight: 700;
+            color: var(--brand-navy);
+            line-height: 1.18;
+            margin-bottom: 0.5rem;
+        }
 
-        .btn-scan {
-            padding: 0.7rem 1.25rem;
-            background: linear-gradient(135deg, var(--blue-mid), var(--blue-deep));
-            color: var(--white);
+        .scanner-lead {
+            font-size: 0.9rem;
+            color: var(--ink-secondary);
+            line-height: 1.58;
+            margin-bottom: 1.5rem;
+        }
+
+        .scan-label {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--brand-navy);
+            margin-bottom: 0.45rem;
+        }
+
+        .scan-field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .scan-input-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .scan-input-glyph {
+            position: absolute;
+            left: 0.95rem;
+            font-size: 1.15rem;
+            color: var(--brand-navy);
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .scan-input-box input {
+            width: 100%;
+            height: 50px;
+            padding: 0 2.65rem 0 2.75rem;
+            border: 1.5px solid var(--border-subtle);
+            border-radius: 10px;
+            background: var(--surface-subtle);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 1.02rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            color: var(--ink-primary);
+            outline: none;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+        }
+
+        .scan-input-box input::placeholder {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-weight: 400;
+            letter-spacing: 0;
+            font-size: 0.92rem;
+            color: #94a3b8;
+        }
+
+        .scan-input-box input:focus {
+            border-color: var(--brand-blue);
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(26, 110, 245, 0.14);
+        }
+
+        .scan-clear-btn {
+            position: absolute;
+            right: 0.55rem;
+            width: 30px;
+            height: 30px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--ink-muted);
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .scan-clear-btn.visible {
+            display: inline-flex;
+        }
+
+        .scan-clear-btn:hover {
+            background: #e2e8f0;
+            color: var(--ink-primary);
+        }
+
+        .btn-verify {
+            width: 100%;
+            height: 46px;
             border: none;
             border-radius: 10px;
-            font-family: 'Outfit', sans-serif;
-            font-size: 0.9rem;
-            font-weight: 600;
+            background: var(--brand-navy);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.92rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
             cursor: pointer;
-            transition: opacity 0.2s, transform 0.15s;
-            white-space: nowrap;
-            box-shadow: 0 3px 12px rgba(26,110,245,0.3);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: background-color 0.16s ease, box-shadow 0.16s ease;
         }
 
-            .btn-scan:hover {
-                opacity: 0.9;
-                transform: translateY(-1px);
-            }
+        .btn-verify:hover {
+            background: var(--brand-navy-mid);
+            box-shadow: 0 4px 14px rgba(15, 52, 96, 0.22);
+        }
 
-        /* ── Guest info card ────────────────────────────────── */
-        .guest-card {
-            background: var(--white);
-            border-radius: 18px;
+        .btn-verify:disabled {
+            opacity: 0.72;
+            cursor: wait;
+        }
+
+        /* Station Reference Footer inside Scanner Panel */
+        .scanner-notes {
+            margin-top: auto;
+            padding-top: 1.5rem;
+        }
+
+        .scanner-notes-list {
+            list-style: none;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+
+        .scanner-notes-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            font-size: 0.8rem;
+            color: var(--ink-muted);
+            line-height: 1.45;
+        }
+
+        .scanner-notes-list i {
+            color: var(--brand-navy);
+            opacity: 0.65;
+            font-size: 0.86rem;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .kbd-chip {
+            display: inline-block;
+            padding: 0.05rem 0.4rem;
+            border-radius: 5px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-subtle);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--brand-navy);
+        }
+
+        /* ── Right: Result / Standby Panel ────────────────────── */
+        .result-column {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Verified Guest Pass Card */
+        .guest-pass {
+            background: var(--surface-card);
+            border: 1px solid var(--border-card);
+            border-top: 3px solid var(--status-success);
+            border-radius: 16px;
+            box-shadow: var(--shadow-card);
             overflow: hidden;
-            box-shadow: 0 3px 24px rgba(15,52,96,0.1);
-            border: 1px solid #e8edf5;
-            animation: slideUp 0.4s ease both;
-            transition: opacity 0.8s ease;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            animation: passReveal 0.24s ease-out;
+            transition: opacity 0.35s ease;
         }
 
-            .guest-card.fade-out {
-                opacity: 0;
-                pointer-events: none;
-            }
+        .guest-pass.fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
 
-        @@keyframes slideUp {
+        @@keyframes passReveal {
             from {
                 opacity: 0;
-                transform: translateY(16px);
+                transform: translateY(8px);
             }
-
             to {
                 opacity: 1;
                 transform: translateY(0);
             }
         }
 
-        .guest-card-header {
-            background: linear-gradient(135deg, var(--blue-mid), var(--blue-deep));
-            padding: 1rem 1.25rem;
+        .guest-pass-bar {
             display: flex;
             align-items: center;
-            gap: 0.6rem;
-            color: var(--white);
-        }
-
-            .guest-card-header h5 {
-                font-size: 0.95rem;
-                font-weight: 700;
-                margin: 0;
-            }
-
-        .guest-card-body {
-            padding: 1.25rem;
-            display: flex;
-            gap: 1.25rem;
-            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.9rem 1.4rem;
+            background: var(--surface-subtle);
+            border-bottom: 1px solid var(--border-card);
             flex-wrap: wrap;
         }
 
-        /* Photo */
-        .guest-photo {
-            width: 100px;
-            height: 100px;
-            border-radius: 14px;
-            object-fit: cover;
-            border: 3px solid #e8edf5;
+        .verified-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--status-success);
+        }
+
+        .verified-badge i {
+            font-size: 0.95rem;
+        }
+
+        .pass-bar-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .btn-pass-util {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.26rem 0.62rem;
+            border-radius: 7px;
+            border: 1px solid var(--border-subtle);
+            background: #ffffff;
+            color: var(--ink-secondary);
+            font-family: inherit;
+            font-size: 0.74rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-pass-util:hover {
+            background: var(--brand-blue-soft);
+            border-color: var(--brand-blue-border);
+            color: var(--brand-navy);
+        }
+
+        .btn-pass-util.is-pinned {
+            background: var(--brand-navy);
+            border-color: var(--brand-navy);
+            color: #ffffff;
+        }
+
+        /* Guest Identity Header */
+        .guest-identity {
+            display: flex;
+            align-items: center;
+            gap: 1.15rem;
+            padding: 1.45rem 1.4rem 1.25rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .guest-photo-frame {
+            width: 86px;
+            height: 86px;
+            border-radius: 13px;
+            overflow: hidden;
+            border: 1px solid var(--border-card);
+            background: var(--brand-navy);
             flex-shrink: 0;
-            box-shadow: 0 2px 12px rgba(15,52,96,0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
-        /* Info rows */
-        .guest-info-grid {
+        .guest-photo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .guest-monogram {
+            font-size: 1.65rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: #ffffff;
+        }
+
+        .guest-identity-meta {
+            min-width: 0;
             flex: 1;
-            min-width: 180px;
-            display: flex;
-            flex-direction: column;
-            gap: 0.6rem;
         }
 
-        .guest-info-row {
-            display: flex;
-            flex-direction: column;
-            gap: 0.05rem;
+        .guest-kicker {
+            font-size: 0.69rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+            margin-bottom: 0.2rem;
         }
 
-        .guest-info-label {
+        .guest-fullname {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: 1.42rem;
+            font-weight: 700;
+            color: var(--brand-navy);
+            line-height: 1.2;
+            margin-bottom: 0.4rem;
+            word-break: break-word;
+        }
+
+        .guest-operator-line {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--brand-blue);
+            background: var(--brand-blue-soft);
+            border: 1px solid var(--brand-blue-border);
+            padding: 0.2rem 0.62rem;
+            border-radius: 7px;
+            max-width: 100%;
+        }
+
+        .guest-operator-line span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Guest Details Specification Grid */
+        .guest-spec-grid {
+            padding: 1.25rem 1.4rem 1.4rem;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem 1.25rem;
+            flex: 1;
+            align-content: start;
+        }
+
+        .guest-spec-item--full {
+            grid-column: 1 / -1;
+        }
+
+        .guest-spec-label {
+            display: block;
             font-size: 0.68rem;
             font-weight: 700;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            letter-spacing: 0.07em;
-            color: #94a3b8;
+            color: var(--ink-muted);
+            margin-bottom: 0.2rem;
         }
 
-        .guest-info-value {
-            font-size: 0.9rem;
+        .guest-spec-value {
+            display: block;
+            font-size: 0.94rem;
             font-weight: 600;
-            color: #0f3460;
+            color: var(--ink-primary);
+            line-height: 1.35;
+            word-break: break-word;
         }
 
-        /* ── Toast system ───────────────────────────────────── */
+        .guest-spec-value--mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.86rem;
+            color: var(--brand-navy);
+            letter-spacing: 0.02em;
+        }
+
+        /* Auto-Clear Countdown Track */
+        .pass-timer-footer {
+            padding: 0.7rem 1.4rem 0.8rem;
+            background: var(--surface-subtle);
+            border-top: 1px solid var(--border-card);
+        }
+
+        .pass-timer-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            color: var(--ink-muted);
+            margin-bottom: 0.45rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .pass-timer-track {
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .pass-timer-fill {
+            width: 100%;
+            height: 100%;
+            background: var(--status-success);
+            transform-origin: left center;
+            transition: transform 0.1s linear;
+        }
+
+        /* Standby / Error Surface */
+        .standby-panel {
+            background: var(--surface-card);
+            border: 1px solid var(--border-card);
+            border-radius: 16px;
+            padding: 1.85rem;
+            box-shadow: var(--shadow-card);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .standby-panel--hidden {
+            display: none;
+        }
+
+        .standby-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.95rem 1.05rem;
+            border-radius: 10px;
+            background: var(--status-danger-bg);
+            border: 1px solid var(--status-danger-border);
+            border-left: 3px solid var(--status-danger);
+            color: var(--status-danger);
+            margin-bottom: 1.25rem;
+        }
+
+        .standby-alert i {
+            font-size: 1.05rem;
+            margin-top: 1px;
+            flex-shrink: 0;
+        }
+
+        .standby-alert strong {
+            display: block;
+            font-size: 0.86rem;
+            font-weight: 700;
+            margin-bottom: 0.15rem;
+        }
+
+        .standby-alert span {
+            display: block;
+            font-size: 0.82rem;
+            color: #7f1d1d;
+            line-height: 1.45;
+        }
+
+        .standby-frame {
+            border: 1.5px dashed var(--border-subtle);
+            border-radius: 12px;
+            background: var(--surface-subtle);
+            padding: 2.5rem 1.75rem;
+            text-align: center;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .standby-reticle {
+            width: 60px;
+            height: 60px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid var(--border-card);
+            color: var(--brand-navy);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.65rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .standby-frame h2 {
+            font-size: 1.06rem;
+            font-weight: 700;
+            color: var(--brand-navy);
+            margin-bottom: 0.35rem;
+        }
+
+        .standby-frame p {
+            font-size: 0.86rem;
+            color: var(--ink-muted);
+            max-width: 34ch;
+            line-height: 1.55;
+        }
+
+        /* ── Minimal Footer ───────────────────────────────────── */
+        .kiosk-footer {
+            border-top: 1px solid var(--border-card);
+            background: var(--surface-card);
+            padding: 0.85rem 1.5rem;
+            font-size: 0.78rem;
+            color: var(--ink-muted);
+        }
+
+        .kiosk-footer-inner {
+            max-width: 1040px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .kiosk-footer strong {
+            color: var(--brand-navy);
+            font-weight: 600;
+        }
+
+        /* ── Zero-Dependency Toast Notifications ──────────────── */
         .scan-toast-container {
             position: fixed;
-            top: 0.75rem;
-            right: 0.75rem;
+            top: 4.5rem;
+            right: 1.25rem;
             z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            max-width: 340px;
+            width: calc(100vw - 2rem);
+            pointer-events: none;
+        }
+
+        .scan-toast {
+            pointer-events: auto;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.7rem;
+            padding: 0.82rem 0.95rem;
+            border-radius: 11px;
+            background: var(--brand-navy-950);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-left: 4px solid var(--brand-blue);
+            box-shadow: 0 12px 28px rgba(10, 34, 64, 0.24);
+            animation: toastSlideIn 0.2s ease-out;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .scan-toast.is-leaving {
+            opacity: 0;
+            transform: translateX(14px);
+        }
+
+        .scan-toast--success { border-left-color: #22c55e; }
+        .scan-toast--danger  { border-left-color: #ef4444; }
+        .scan-toast--warning { border-left-color: var(--brand-amber); }
+        .scan-toast--info    { border-left-color: var(--brand-blue); }
+
+        .scan-toast-icon {
+            font-size: 1rem;
+            margin-top: 1px;
+            flex-shrink: 0;
+        }
+
+        .scan-toast--success .scan-toast-icon { color: #4ade80; }
+        .scan-toast--danger  .scan-toast-icon { color: #f87171; }
+        .scan-toast--warning .scan-toast-icon { color: #fbbf24; }
+        .scan-toast--info    .scan-toast-icon { color: #60a5fa; }
+
+        .scan-toast-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .scan-toast-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            line-height: 1.25;
+        }
+
+        .scan-toast-msg {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.82);
+            margin-top: 2px;
+            line-height: 1.4;
+        }
+
+        .scan-toast-close {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.82rem;
+            cursor: pointer;
+            padding: 2px;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .scan-toast-close:hover {
+            color: #ffffff;
+        }
+
+        @@keyframes toastSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ── Responsive ───────────────────────────────────────── */
+        @@media (max-width: 860px) {
+            .kiosk-main {
+                padding: 1.5rem 1rem 2.5rem;
+                justify-content: flex-start;
+            }
+
+            .kiosk-grid {
+                grid-template-columns: 1fr;
+                gap: 1.15rem;
+            }
+
+            .kiosk-clock {
+                display: none;
+            }
+        }
+
+        @@media (max-width: 540px) {
+            .kiosk-bar-inner {
+                padding: 0 1rem;
+                height: 58px;
+            }
+
+            .kiosk-brand-name {
+                font-size: 0.88rem;
+            }
+
+            .scanner-panel,
+            .standby-panel {
+                padding: 1.35rem 1.2rem;
+            }
+
+            .guest-pass-bar,
+            .guest-identity,
+            .guest-spec-grid,
+            .pass-timer-footer {
+                padding-left: 1.15rem;
+                padding-right: 1.15rem;
+            }
+
+            .guest-identity {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.9rem;
+            }
+
+            .guest-spec-grid {
+                grid-template-columns: 1fr;
+                gap: 0.85rem;
+            }
+
+            .scan-toast-container {
+                right: 1rem;
+                left: 1rem;
+                width: auto;
+                max-width: none;
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
-
 <body>
 
-    <!-- Header -->
-    <header class="scan-header">
-        <div class="scan-header-brand">
-            <img src="/images/alegrialogo2025.jpeg" alt="Logo" />
-            <span>Alegria Canyoneering</span>
-        </div>
-        <a asp-controller="Dashboard" asp-action="Index" class="btn-exit">
-            <i class="bi bi-box-arrow-left"></i> Exit
-        </a>
-    </header>
-
-    <!-- Page Content -->
-    <div class="scan-page">
-
-        <!-- Title -->
-        <div class="scan-page-title">
-            <h2><i class="bi bi-qr-code-scan me-2" style="color:#1a6ef5;"></i>Scan Guest Info</h2>
-            <p>Scan or enter a guest QR code to retrieve booking details.</p>
-        </div>
-
-        <!-- Scan Form -->
-        <div class="scan-card">
-            <form id="scanForm" method="get" asp-action="ScanGuestInfo">
-                <div class="scan-input-wrap">
-                    <div class="scan-input-icon">
-                        <i class="bi bi-qr-code"></i>
-                    </div>
-                    <input type="text"
-                           id="qrCodeValue"
-                           name="qrCodeValue"
-                           placeholder="Scan QR code here..."
-                           autofocus
-                           autocomplete="off" />
-                    <button type="submit" class="btn-scan">
-                        <i class="bi bi-search me-1"></i> Search
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- Guest Info Card -->
-        @if (Model != null)
-        {
-            <div id="guestInfo" class="guest-card">
-                <div class="guest-card-header">
-                    <i class="bi bi-person-check-fill" style="font-size:1.1rem;"></i>
-                    <h5>Guest Found</h5>
-                </div>
-                <div class="guest-card-body">
-
-                    <!-- Photo -->
-                    @if (!string.IsNullOrEmpty(Model.GuestImageBase64))
-                    {
-                        <img src="@Model.GuestImageBase64" alt="Guest Photo" class="guest-photo" />
-                    }
-                    else
-                    {
-                        <img src="~/images/default_guest.png" alt="Default Photo" class="guest-photo" />
-                    }
-
-                    <!-- Details -->
-                    <div class="guest-info-grid">
-                        <div class="guest-info-row">
-                            <span class="guest-info-label">Operator</span>
-                            <span class="guest-info-value">@(Model.Operators ?? "N/A")</span>
-                        </div>
-                        <div class="guest-info-row">
-                            <span class="guest-info-label">Full Name</span>
-                            <span class="guest-info-value">@Model.FullName</span>
-                        </div>
-                        <div class="guest-info-row">
-                            <span class="guest-info-label">Arrival Date</span>
-                            <span class="guest-info-value">
-                                @(Model.ArrivalDate?.ToString("MMMM dd, yyyy 'at' h:mm tt") ?? "N/A")
-                            </span>
-                        </div>
-                        <div class="guest-info-row">
-                            <span class="guest-info-label">Age</span>
-                            <span class="guest-info-value">@Model.Age</span>
-                        </div>
-                        <div class="guest-info-row">
-                            <span class="guest-info-label">Nationality</span>
-                            <span class="guest-info-value">@(Model.Nationality ?? "N/A")</span>
-                        </div>
-                    </div>
-
+    <!-- ── Top Terminal Bar ────────────────────────────────── -->
+    <header class="kiosk-bar">
+        <div class="kiosk-bar-inner">
+            <div class="kiosk-brand">
+                <span class="kiosk-crest">
+                    <img src="~/images/alegrialogo2025.jpeg" alt="Alegria Canyoneering Crest" />
+                </span>
+                <div>
+                    <div class="kiosk-brand-name">Alegria Canyoneering</div>
+                    <div class="kiosk-brand-sub">Guest Check-In Desk</div>
                 </div>
             </div>
-        }
 
-    </div>
+            <div class="kiosk-bar-right">
+                <div class="kiosk-clock" id="deskClock" aria-live="off">--:-- --</div>
+                <a asp-controller="Dashboard" asp-action="Index" class="btn-exit">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    <span>Exit to Dashboard</span>
+                </a>
+            </div>
+        </div>
+    </header>
 
-    <!-- Toast container -->
-    <div class="scan-toast-container" id="toastContainer"></div>
+    <!-- ── Main Check-In Stage ─────────────────────────────── -->
+    <main class="kiosk-main">
+        <div class="kiosk-grid">
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // ── Toast utility ──────────────────────────────────
-        function showToast(message, type = 'info') {
-            const map = {
-                success: { bg: '#22c55e', icon: 'bi-check-circle-fill',        title: 'Success' },
-                danger:  { bg: '#ef4444', icon: 'bi-exclamation-triangle-fill', title: 'Error'   },
-                warning: { bg: '#f0a500', icon: 'bi-exclamation-circle-fill',   title: 'Warning' },
-                info:    { bg: '#1a6ef5', icon: 'bi-info-circle-fill',          title: 'Info'    }
-            };
-            const { bg, icon, title } = map[type] || map.info;
-            const id = 'st-' + Date.now();
-            const html = `
-                <div id="${id}" class="toast border-0 text-white"
-                     style="background:${bg};border-radius:12px;
-                            box-shadow:0 4px 16px rgba(0,0,0,0.15);min-width:260px;"
-                     role="alert" aria-atomic="true" data-bs-delay="3500">
-                    <div class="toast-header border-0 text-white" style="background:transparent;">
-                        <i class="bi ${icon} me-2"></i>
-                        <strong class="me-auto">${title}</strong>
-                        <button type="button" class="btn-close btn-close-white"
-                                data-bs-dismiss="toast"></button>
+            <!-- Left Column: QR Scanner Station -->
+            <section class="scanner-panel" aria-labelledby="scanHeading">
+                <div class="scanner-status" id="scannerStatus">
+                    <span class="scanner-status-dot" aria-hidden="true"></span>
+                    <span id="scannerStatusText">Scanner Ready</span>
+                </div>
+
+                <h1 id="scanHeading">Scan Guest Info</h1>
+                <p class="scanner-lead">
+                    Scan a guest QR code using the desk scanner or enter the numeric Guest ID below to verify booking details and log check-in.
+                </p>
+
+                <form id="scanForm" method="get" asp-action="ScanGuestInfo" novalidate>
+                    <label for="qrCodeValue" class="scan-label">Guest QR Code / Numeric ID</label>
+                    <div class="scan-field-group">
+                        <div class="scan-input-box">
+                            <i class="bi bi-qr-code-scan scan-input-glyph" aria-hidden="true"></i>
+                            <input type="text"
+                                   id="qrCodeValue"
+                                   name="qrCodeValue"
+                                   placeholder="Scan QR code or type Guest ID..."
+                                   inputmode="numeric"
+                                   autocomplete="off"
+                                   spellcheck="false"
+                                   autofocus />
+                            <button type="button" class="scan-clear-btn" id="clearInputBtn" aria-label="Clear input">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <button type="submit" class="btn-verify" id="scanSubmitBtn">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <span>Verify Guest</span>
+                        </button>
                     </div>
-                    <div class="toast-body" style="padding-top:0;">${message}</div>
-                </div>`;
-            const container = document.getElementById('toastContainer');
-            container.insertAdjacentHTML('beforeend', html);
-            const el = document.getElementById(id);
-            new bootstrap.Toast(el).show();
-            el.addEventListener('hidden.bs.toast', () => el.remove());
-        }
+                </form>
 
-        // ── Prevent empty QR submission ────────────────────
-        document.getElementById('scanForm').addEventListener('submit', function (e) {
-            const val = document.getElementById('qrCodeValue').value.trim();
-            if (!val) {
-                e.preventDefault();
-                showToast('Please scan a QR code before searching.', 'warning');
-                document.getElementById('qrCodeValue').focus();
-            }
-        });
+                <div class="scanner-notes">
+                    <ul class="scanner-notes-list">
+                        <li>
+                            <i class="bi bi-upc-scan" aria-hidden="true"></i>
+                            <span>Hardware QR scanners submit automatically once the input field is active.</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-journal-check" aria-hidden="true"></i>
+                            <span>Successful scans verify guest credentials and record the briefing check-in timestamp.</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-keyboard" aria-hidden="true"></i>
+                            <span>Press <span class="kbd-chip">Esc</span> anytime to clear the field and refocus the scanner.</span>
+                        </li>
+                    </ul>
+                </div>
+            </section>
 
-        // ── Server-side toast (TempData) ───────────────────
-        @if (!string.IsNullOrEmpty(toastMessage))
-        {
-                <text>
-                window.addEventListener('DOMContentLoaded', () => {
-                    showToast('@toastMessage', '@toastType');
+            <!-- Right Column: Verified Guest Pass or Standby Surface -->
+            <section class="result-column" aria-live="polite" aria-label="Guest verification result">
+                @if (Model != null)
+                {
+                    <article id="guestInfo" class="guest-pass">
+                        <div class="guest-pass-bar">
+                            <span class="verified-badge">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                                <span>Guest Verified &amp; Logged</span>
+                            </span>
+                            <div class="pass-bar-controls">
+                                <button type="button" class="btn-pass-util" id="pinPassBtn" aria-pressed="false">
+                                    <i class="bi bi-pin-angle" aria-hidden="true"></i>
+                                    <span id="pinPassLabel">Keep Open</span>
+                                </button>
+                                <button type="button" class="btn-pass-util" id="clearPassBtn" aria-label="Clear guest card">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                    <span>Clear</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="guest-identity">
+                            <div class="guest-photo-frame">
+                                @if (hasValidGuestImage)
+                                {
+                                    <img src="@Model.GuestImageBase64"
+                                         alt="@guestName photo"
+                                         class="guest-photo"
+                                         id="guestPhotoImg" />
+                                    <span class="guest-monogram" id="guestMonogramFallback" style="display:none;">@guestInitials</span>
+                                }
+                                else
+                                {
+                                    <span class="guest-monogram">@guestInitials</span>
+                                }
+                            </div>
+
+                            <div class="guest-identity-meta">
+                                <div class="guest-kicker">Verified Canyoneering Guest</div>
+                                <h2 class="guest-fullname">@guestName</h2>
+                                <div class="guest-operator-line" title="@(Model.Operators ?? "N/A")">
+                                    <i class="bi bi-building" aria-hidden="true"></i>
+                                    <span>@(Model.Operators ?? "N/A")</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <dl class="guest-spec-grid">
+                            <div class="guest-spec-item--full">
+                                <dt class="guest-spec-label">Arrival Date &amp; Time</dt>
+                                <dd class="guest-spec-value">
+                                    @(Model.ArrivalDate?.ToString("MMMM dd, yyyy 'at' h:mm tt") ?? "N/A")
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="guest-spec-label">Nationality</dt>
+                                <dd class="guest-spec-value">@(string.IsNullOrWhiteSpace(Model.Nationality) ? "N/A" : Model.Nationality)</dd>
+                            </div>
+                            <div>
+                                <dt class="guest-spec-label">Age</dt>
+                                <dd class="guest-spec-value">@(string.IsNullOrWhiteSpace(Model.Age) ? "N/A" : Model.Age)</dd>
+                            </div>
+                            <div>
+                                <dt class="guest-spec-label">Wristband Code</dt>
+                                <dd class="guest-spec-value guest-spec-value--mono">
+                                    @(string.IsNullOrWhiteSpace(Model.WristbandCode) ? "—" : Model.WristbandCode)
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="guest-spec-label">Briefing Reference</dt>
+                                <dd class="guest-spec-value guest-spec-value--mono">
+                                    @(string.IsNullOrWhiteSpace(Model.QRText) ? "—" : Model.QRText)
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <div class="pass-timer-footer" id="passTimerFooter">
+                            <div class="pass-timer-meta">
+                                <span id="passTimerText">Auto-clearing for next scan in 8s</span>
+                                <span id="passTimerHint">Hover card to pause</span>
+                            </div>
+                            <div class="pass-timer-track" role="presentation">
+                                <div class="pass-timer-fill" id="passTimerFill"></div>
+                            </div>
+                        </div>
+                    </article>
+                }
+
+                <div id="standbyPanel" class="standby-panel @(Model != null ? "standby-panel--hidden" : "")">
+                    @if (isErrorResult)
+                    {
+                        <div class="standby-alert" role="alert">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <div>
+                                <strong>Verification Failed</strong>
+                                <span>@toastMessage</span>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="standby-frame">
+                        <div class="standby-reticle" aria-hidden="true">
+                            <i class="bi bi-qr-code"></i>
+                        </div>
+                        <h2>Awaiting Guest Scan</h2>
+                        <p>
+                            Verified guest details, operator assignment, wristband code, and arrival schedule will appear here immediately after scanning.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ── Footer ──────────────────────────────────────────── -->
+    <footer class="kiosk-footer">
+        <div class="kiosk-footer-inner">
+            <div>&copy; 2025 <strong>Alegria Canyoneering WebBooking</strong> · Municipality of Alegria, Cebu</div>
+            <div>Guest Check-In Terminal</div>
+        </div>
+    </footer>
+
+    <!-- ── Toast Container ─────────────────────────────────── -->
+    <div class="scan-toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <script>
+        (function () {
+            const scanForm = document.getElementById('scanForm');
+            const qrInputEl = document.getElementById('qrCodeValue');
+            const qrInput = qrInputEl instanceof HTMLInputElement ? qrInputEl : null;
+            const clearInputBtn = document.getElementById('clearInputBtn');
+            const submitBtnEl = document.getElementById('scanSubmitBtn');
+            const submitBtn = submitBtnEl instanceof HTMLButtonElement ? submitBtnEl : null;
+            const scannerStatus = document.getElementById('scannerStatus');
+            const scannerStatusText = document.getElementById('scannerStatusText');
+            const toastContainer = document.getElementById('toastContainer');
+            const deskClock = document.getElementById('deskClock');
+
+            // ── Live Desk Clock ──────────────────────────────
+            const updateClock = () => {
+                if (!deskClock) return;
+                const now = new Date();
+                deskClock.textContent = now.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
                 });
-                </text>
-        }
+            };
+            updateClock();
+            setInterval(updateClock, 1000);
 
-        // ── Auto fade-out guest card after 8 seconds ───────
-        window.addEventListener('load', function () {
-            const card = document.getElementById('guestInfo');
-            if (card) {
-                setTimeout(() => card.classList.add('fade-out'), 8000);
+            // ── Zero-Dependency Toast System ─────────────────
+            const showToast = (message = '', type = 'info') => {
+                if (!toastContainer || !message) return;
+                const key = (type || 'info').toLowerCase();
+                const metaMap = {
+                    success: { cls: 'scan-toast--success', icon: 'bi-check-circle-fill', title: 'Verified' },
+                    danger:  { cls: 'scan-toast--danger',  icon: 'bi-exclamation-octagon-fill', title: 'Error' },
+                    warning: { cls: 'scan-toast--warning', icon: 'bi-exclamation-circle-fill', title: 'Notice' },
+                    info:    { cls: 'scan-toast--info',    icon: 'bi-info-circle-fill', title: 'Info' }
+                };
+                const meta = key === 'success' ? metaMap.success
+                    : key === 'danger' ? metaMap.danger
+                    : key === 'warning' ? metaMap.warning
+                    : metaMap.info;
+
+                const toast = document.createElement('div');
+                toast.className = 'scan-toast ' + meta.cls;
+                toast.setAttribute('role', 'alert');
+
+                const iconEl = document.createElement('i');
+                iconEl.className = 'bi ' + meta.icon + ' scan-toast-icon';
+                iconEl.setAttribute('aria-hidden', 'true');
+
+                const content = document.createElement('div');
+                content.className = 'scan-toast-content';
+
+                const titleEl = document.createElement('div');
+                titleEl.className = 'scan-toast-title';
+                titleEl.textContent = meta.title;
+
+                const msgEl = document.createElement('div');
+                msgEl.className = 'scan-toast-msg';
+                msgEl.textContent = String(message);
+
+                content.appendChild(titleEl);
+                content.appendChild(msgEl);
+
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'scan-toast-close';
+                closeBtn.setAttribute('aria-label', 'Close notification');
+                closeBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+
+                toast.appendChild(iconEl);
+                toast.appendChild(content);
+                toast.appendChild(closeBtn);
+                toastContainer.appendChild(toast);
+
+                const dismiss = () => {
+                    toast.classList.add('is-leaving');
+                    setTimeout(() => toast.remove(), 260);
+                };
+
+                closeBtn.addEventListener('click', dismiss);
+                setTimeout(dismiss, 3800);
+            };
+
+            // ── Scanner Input Focus & Controls ───────────────
+            const syncClearBtn = () => {
+                if (!clearInputBtn || !qrInput) return;
+                clearInputBtn.classList.toggle('visible', qrInput.value.length > 0);
+            };
+
+            const syncFocusBadge = (focused = false) => {
+                if (!scannerStatus || !scannerStatusText) return;
+                scannerStatus.classList.toggle('is-idle', !focused);
+                scannerStatusText.textContent = focused ? 'Scanner Ready' : 'Click Input to Scan';
+            };
+
+            if (qrInput) {
+                qrInput.addEventListener('input', syncClearBtn);
+                qrInput.addEventListener('focus', () => syncFocusBadge(true));
+                qrInput.addEventListener('blur', () => syncFocusBadge(false));
+                syncClearBtn();
+                qrInput.focus();
+                syncFocusBadge(document.activeElement === qrInput);
             }
-        });
-    </script>
 
+            if (clearInputBtn && qrInput) {
+                clearInputBtn.addEventListener('click', () => {
+                    qrInput.value = '';
+                    syncClearBtn();
+                    qrInput.focus();
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && qrInput) {
+                    qrInput.value = '';
+                    syncClearBtn();
+                    qrInput.focus();
+                }
+            });
+
+            if (scanForm && qrInput) {
+                scanForm.addEventListener('submit', (e) => {
+                    const val = qrInput.value.trim();
+                    if (!val) {
+                        e.preventDefault();
+                        showToast('Please scan a QR code before searching.', 'warning');
+                        qrInput.focus();
+                        return;
+                    }
+                    qrInput.value = val;
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Verifying...</span>';
+                    }
+                });
+            }
+
+            // ── Guest Photo Fallback Guard ───────────────────
+            const guestPhotoImg = document.getElementById('guestPhotoImg');
+            const guestMonogramFallback = document.getElementById('guestMonogramFallback');
+            if (guestPhotoImg && guestMonogramFallback) {
+                guestPhotoImg.addEventListener('error', () => {
+                    guestPhotoImg.style.display = 'none';
+                    guestMonogramFallback.style.display = 'block';
+                });
+            }
+
+            // ── Verified Pass Auto-Clear Timer (8s, Pauseable) ─
+            const guestPass = document.getElementById('guestInfo');
+            const standbyPanel = document.getElementById('standbyPanel');
+            const pinPassBtn = document.getElementById('pinPassBtn');
+            const pinPassLabel = document.getElementById('pinPassLabel');
+            const clearPassBtn = document.getElementById('clearPassBtn');
+            const passTimerFill = document.getElementById('passTimerFill');
+            const passTimerText = document.getElementById('passTimerText');
+            const passTimerHint = document.getElementById('passTimerHint');
+
+            if (guestPass) {
+                const DURATION_MS = 8000;
+                let remainingMs = DURATION_MS;
+                let isHoverPaused = false;
+                let isPinned = false;
+                let lastTick = performance.now();
+                let cleared = false;
+
+                const clearPassToStandby = () => {
+                    if (cleared) return;
+                    cleared = true;
+                    guestPass.classList.add('fade-out');
+                    setTimeout(() => {
+                        guestPass.style.display = 'none';
+                        if (standbyPanel) standbyPanel.classList.remove('standby-panel--hidden');
+                        if (qrInput) qrInput.focus();
+                    }, 340);
+                };
+
+                const renderTimerUI = () => {
+                    if (passTimerFill) {
+                        passTimerFill.style.transform = 'scaleX(' + Math.max(0, remainingMs / DURATION_MS).toFixed(4) + ')';
+                    }
+                    if (passTimerText) {
+                        if (isPinned) {
+                            passTimerText.textContent = 'Pinned on screen';
+                        } else if (isHoverPaused) {
+                            passTimerText.textContent = 'Auto-clear paused';
+                        } else {
+                            const secs = Math.ceil(remainingMs / 1000);
+                            passTimerText.textContent = 'Auto-clearing for next scan in ' + secs + 's';
+                        }
+                    }
+                    if (passTimerHint) {
+                        passTimerHint.textContent = isPinned ? 'Click Unpin to resume' : 'Hover card to pause';
+                    }
+                };
+
+                const timerInterval = setInterval(() => {
+                    if (cleared) {
+                        clearInterval(timerInterval);
+                        return;
+                    }
+                    const now = performance.now();
+                    const dt = now - lastTick;
+                    lastTick = now;
+
+                    if (!isPinned && !isHoverPaused) {
+                        remainingMs -= dt;
+                        if (remainingMs <= 0) {
+                            remainingMs = 0;
+                            renderTimerUI();
+                            clearInterval(timerInterval);
+                            clearPassToStandby();
+                            return;
+                        }
+                    }
+                    renderTimerUI();
+                }, 100);
+
+                guestPass.addEventListener('mouseenter', () => {
+                    isHoverPaused = true;
+                    renderTimerUI();
+                });
+
+                guestPass.addEventListener('mouseleave', () => {
+                    isHoverPaused = false;
+                    lastTick = performance.now();
+                    renderTimerUI();
+                });
+
+                if (pinPassBtn) {
+                    pinPassBtn.addEventListener('click', () => {
+                        isPinned = !isPinned;
+                        pinPassBtn.classList.toggle('is-pinned', isPinned);
+                        pinPassBtn.setAttribute('aria-pressed', String(isPinned));
+                        if (pinPassLabel) pinPassLabel.textContent = isPinned ? 'Pinned' : 'Keep Open';
+                        lastTick = performance.now();
+                        renderTimerUI();
+                    });
+                }
+
+                if (clearPassBtn) {
+                    clearPassBtn.addEventListener('click', () => {
+                        clearInterval(timerInterval);
+                        clearPassToStandby();
+                    });
+                }
+
+                renderTimerUI();
+            }
+
+            // ── Server-Side TempData Toast ───────────────────
+            @if (showServerToast)
+            {
+                <text>
+                showToast(@Html.Raw(JsonSerializer.Serialize(toastMessage)), @Html.Raw(JsonSerializer.Serialize(toastType)));
+                </text>
+            }
+        })();
+    </script>
 </body>
 </html>
