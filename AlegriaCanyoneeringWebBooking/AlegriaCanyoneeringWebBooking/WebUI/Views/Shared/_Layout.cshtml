@@ -1,90 +1,143 @@
 @inject IHttpContextAccessor HttpContextAccessor
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    bool IsActive(string controller, string? action = null) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) &&
+        (action == null || string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase));
+
+    var settingsControllers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "OutsideGuides", "Drivers", "Guides", "Operators", "OperatorList",
+        "Nationalities", "Roles", "GuestBriefing", "Batches", "BatchAssignments"
+    };
+    bool isSettingsActive = settingsControllers.Contains(currentController);
+    bool isReportsActive = string.Equals(currentController, "Reports", StringComparison.OrdinalIgnoreCase);
+
+    var fullName = User.FindFirst("FullName")?.Value;
+    if (string.IsNullOrWhiteSpace(fullName))
+        fullName = User.Identity?.Name ?? "User";
+
+    var roleName = User.FindFirst("Role")?.Value
+        ?? User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+        ?? "Member";
+    var rawBusinessName = User.FindFirst("BusinessName")?.Value?.Trim();
+    var businessName = (string.IsNullOrWhiteSpace(rawBusinessName) ||
+                        rawBusinessName.Equals("No Operator", StringComparison.OrdinalIgnoreCase) ||
+                        rawBusinessName.Equals("NA", StringComparison.OrdinalIgnoreCase))
+        ? null
+        : rawBusinessName;
+
+    var initials = string.Join("", fullName
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(s => char.ToUpperInvariant(s[0])));
+    if (string.IsNullOrEmpty(initials)) initials = "U";
+
+    var pageTitle = ViewData["Title"]?.ToString();
+    var displayHeaderTitle = string.IsNullOrWhiteSpace(pageTitle)
+        ? "Alegria Canyoneering"
+        : pageTitle.Replace(" - Alegria Canyoneering", "").Replace(" — Alegria Canyoneering", "");
+
+    bool isSuperAdmin = User.IsInRole("Super Admin");
+    bool isAdmin = User.IsInRole("Admin");
+    bool isOperator = User.IsInRole("Operator");
+    bool isStaff = User.IsInRole("Staff");
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Alegria Canyoneering</title>
+    <title>@(string.IsNullOrWhiteSpace(pageTitle) ? "Alegria Canyoneering" : $"{displayHeaderTitle} — Alegria Canyoneering")</title>
+
+    <!-- Fonts (loaded once globally) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
 
     <!-- Bootstrap & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
+
+    <!-- Favicon -->
     <link rel="icon" type="image/jpeg" href="~/images/alegrialogo2025.jpeg" asp-append-version="true" />
     <link rel="shortcut icon" type="image/jpeg" href="~/images/alegrialogo2025.jpeg" />
     <link rel="apple-touch-icon" href="~/images/alegrialogo2025.jpeg" />
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
 
-    <!-- DataTables -->
+    <!-- DataTables & Operations Shell Styles -->
     <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
-    <link href="/css/layout.css" rel="stylesheet" />
+    <link href="~/css/layout.css" rel="stylesheet" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 
 <body>
 
     <!-- ══════════════════════════════════════════════════════
-         HEADER  —  always full-width, highest z-index
+         TOP HEADER
          ══════════════════════════════════════════════════════ -->
     <header id="mainHeader">
         <button class="header_toggle"
-                aria-label="Toggle sidebar"
-                aria-expanded="false"
+                type="button"
+                aria-label="Toggle navigation sidebar"
+                aria-expanded="true"
                 aria-controls="sidebar">
             <i class="bi bi-list"></i>
         </button>
 
-        <!-- Right side: user dropdown -->
-        <div class="header-user ms-auto dropdown">
-            <button class="btn d-flex align-items-center gap-2 px-2 py-1 rounded-3 header-user-btn"
-                    type="button"
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
-                    title="Account options">
-                <i class="bi bi-person-circle header-avatar-icon"></i>
-                <div class="lh-sm text-start d-none d-sm-block">
-                    <div class="fw-semibold text-dark" style="font-size:0.875rem;">
-                        @(User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "User")
-                    </div>
-                </div>
-                <i class="bi bi-chevron-down text-muted" style="font-size:0.65rem;"></i>
-            </button>
+        <div class="header-context">
+            <span class="header-page-title">@displayHeaderTitle</span>
+        </div>
 
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-1 header-dropdown">
-                <!-- User info header -->
-                <li class="px-3 py-2 border-bottom">
-                    <div class="text-muted" style="font-size:0.7rem;">Signed in as</div>
-                    <div class="fw-semibold text-dark" style="font-size:0.875rem;">
-                        @(User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "User")
+        <div class="header-actions">
+            <div class="header-user dropdown">
+                <button class="header-user-btn"
+                        type="button"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        title="Account options">
+                    <span class="header-avatar-badge" aria-hidden="true">@initials</span>
+                    <div class="text-start d-none d-sm-block">
+                        <div class="header-user-name">@fullName</div>
+                        <div class="header-user-sub">@(businessName ?? roleName)</div>
                     </div>
-                </li>
-                <!-- Update Info -->
-                <li>
-                    <a class="dropdown-item d-flex align-items-center gap-2 py-2"
+                    <i class="bi bi-chevron-down text-muted ms-1" style="font-size:0.7rem;"></i>
+                </button>
+
+                <ul class="dropdown-menu dropdown-menu-end header-dropdown">
+                    <li class="header-dropdown-head">
+                        <div class="text-muted" style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;">Signed in as</div>
+                        <div class="fw-semibold text-dark mt-1" style="font-size:0.88rem;">@fullName</div>
+                        <div class="text-muted" style="font-size:0.75rem;">@roleName@(!string.IsNullOrWhiteSpace(businessName) ? $" · {businessName}" : "")</div>
+                    </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2"
                            asp-controller="Authentication" asp-action="Update">
-                        <i class="bi bi-pencil-square text-primary"></i>
-                        <span>Update Info</span>
-                    </a>
-                </li>
-                <!-- Change Password -->
-                <li>
-                    <a class="dropdown-item d-flex align-items-center gap-2 py-2"
+                            <i class="bi bi-person-gear text-primary"></i>
+                            <span>Update Profile</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2"
                            asp-controller="Authentication" asp-action="ChangePassword">
-                        <i class="bi bi-shield-lock-fill text-warning"></i>
-                        <span>Change Password</span>
-                    </a>
-                </li>
-                <!-- Divider -->
-                <li><hr class="dropdown-divider my-1"></li>
-                <!-- Logout -->
-                <li>
-                    <button type="button"
-                            class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger"
-                            data-bs-toggle="modal"
-                            data-bs-target="#logoutModal">
-                        <i class="bi bi-box-arrow-right"></i>
-                        <span>Logout</span>
-                    </button>
-                </li>
-            </ul>
+                            <i class="bi bi-shield-lock text-warning"></i>
+                            <span>Change Password</span>
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li>
+                        <button type="button"
+                                class="dropdown-item d-flex align-items-center gap-2 text-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#logoutModal">
+                            <i class="bi bi-box-arrow-right"></i>
+                            <span>Sign Out</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
         </div>
     </header>
 
@@ -92,320 +145,287 @@
          LOGOUT CONFIRMATION MODAL
          ══════════════════════════════════════════════════════ -->
     <div class="modal fade" id="logoutModal" tabindex="-1" aria-labelledby="logoutModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width:360px;">
-            <div class="modal-content border-0 rounded-4 shadow">
-
-                <!-- Icon + Title -->
+        <div class="modal-dialog modal-dialog-centered" style="max-width:380px;">
+            <div class="modal-content">
                 <div class="modal-header border-0 pb-0 flex-column text-center pt-4">
-                    <div class="logout-modal-icon mb-2">
+                    <div class="logout-modal-icon mb-3">
                         <i class="bi bi-box-arrow-right"></i>
                     </div>
-                    <h5 class="modal-title fw-bold" id="logoutModalLabel">Confirm Logout</h5>
+                    <h5 class="modal-title fw-bold" style="color:var(--brand-navy);" id="logoutModalLabel">Sign out of your account?</h5>
                 </div>
-
-                <!-- Body -->
-                <div class="modal-body text-center text-muted pb-0" style="font-size:0.9rem;">
-                    Are you sure you want to log out?
+                <div class="modal-body text-center text-muted pt-2 pb-3" style="font-size:0.88rem;">
+                    You will need to sign in again to access the Alegria Canyoneering booking portal.
                 </div>
-
-                <!-- Buttons -->
-                <div class="modal-footer border-0 justify-content-center gap-2 pb-4">
-                    <!-- No — stay -->
+                <div class="modal-footer border-0 justify-content-center gap-2 pt-0 pb-4">
                     <button type="button"
-                            class="btn btn-outline-secondary px-4 rounded-pill"
+                            class="btn btn-light border px-4"
+                            style="border-radius:10px;font-weight:600;font-size:0.86rem;"
                             data-bs-dismiss="modal">
-                        <i class="bi bi-x-lg me-1"></i> No, Stay
+                        Cancel
                     </button>
-                    <!-- Yes — logout -->
                     <a asp-controller="Authentication" asp-action="Logout"
-                       class="btn btn-danger px-4 rounded-pill">
-                        <i class="bi bi-box-arrow-right me-1"></i> Yes, Logout
+                       class="btn btn-danger px-4"
+                       style="border-radius:10px;font-weight:600;font-size:0.86rem;">
+                        Sign Out
                     </a>
                 </div>
-
             </div>
         </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════
-         SIDEBAR
+         SIDEBAR NAVIGATION
          ══════════════════════════════════════════════════════ -->
     <nav class="sidebar" id="sidebar" role="navigation" aria-label="Sidebar Navigation">
 
-        <!-- Logo -->
-        <div class="text-center mb-4">
-            @if (User.IsInRole("Super Admin") || User.IsInRole("Admin") || User.IsInRole("Operator") || User.IsInRole("Staff"))
-            {
-                <span class="navbar-brand fw-bold text-white" style="display:inline-block;text-decoration:none;cursor:default;">
-                    <img src="~/images/alegrialogo2025.jpeg" alt="Alegria Logo" />
-                    <span class="fs-6 d-block">Alegria Canyoneering</span>
-                </span>
-            }
-            else
-            {
-                <a class="navbar-brand fw-bold text-white" asp-area="" asp-controller="Dashboard" asp-action="Index"
-                   style="display:inline-block;text-decoration:none;">
-                    <img src="/images/alegrialogo2025.jpeg" alt="Alegria Logo" />
-                    <span class="fs-6 d-block">Alegria Canyoneering</span>
-                </a>
-            }
-        </div>
-
-        <!-- ── MAIN (Super Admin / Operator) ────────────────── -->
-        @if (User.IsInRole("Super Admin") || User.IsInRole("Operator"))
-        {
-            <div class="section-title">Main</div>
-            <a asp-controller="Dashboard" asp-action="Index">
-                <i class="bi bi-speedometer2 me-2"></i><span>Dashboard</span>
-            </a>
-            <a asp-controller="Guest" asp-action="NewBooking">
-                <i class="bi bi-calendar-plus-fill me-2"></i><span>New Booking</span>
-            </a>
-        }
-
-        <!-- ── MAIN (Admin ────────────────── -->
-        @if (User.IsInRole("Admin"))
-        {
-            <div class="section-title">Main</div>
-            <a asp-controller="Dashboard" asp-action="Index">
-                <i class="bi bi-speedometer2 me-2"></i><span>Dashboard</span>
-            </a>
-         
-        }
-
-
-
-        <!-- ── MAIN (Admin / Super Admin / Operator) ─────────── -->
-        @if (User.IsInRole("Admin") || User.IsInRole("Super Admin") || User.IsInRole("Operator"))
-        {
-   
-            <a asp-controller="Guest" asp-action="SaveGuest">
-                <i class="bi bi-person-plus-fill me-2"></i><span>Save Guest</span>
-            </a>
-            <a asp-controller="Reserve" asp-action="ReserveBooking">
-                <i class="bi bi-journal-check me-2"></i><span>Reserve Bookings</span>
-            </a>
-            <a asp-controller="Reserve" asp-action="BookedGuest">
-                <i class="bi bi-clipboard-check me-2"></i><span>Booked Guest</span>
-            </a>
-        }
-
-        @if (User.IsInRole("Admin") || User.IsInRole("Super Admin"))
-        {
-            <a asp-controller="Reserve" asp-action="ScanGuestInfo">
-                <i class="bi bi-person-check-fill me-2"></i><span>Guest Check-In</span>
-            </a>
-        }
-
-      
-
-
-
-        <!-- ── MAIN (Staff) ───────────────────────────────────── -->
-        @if (User.IsInRole("Staff"))
-        {
-            <div class="section-title">Main</div>
-            <a asp-controller="Dashboard" asp-action="Index">
-                <i class="bi bi-speedometer2 me-2"></i><span>Dashboard</span>
-            </a>
-            <a asp-controller="Reserve" asp-action="BookedGuest">
-                <i class="bi bi-clipboard-check me-2"></i><span>Booked Guest</span>
-            </a>
-        }
-
-     
-        <!-- ── SETTINGS ───────────────────────────────────────── -->
-@if (User.IsInRole("Super Admin") || User.IsInRole("Admin") || User.IsInRole("Operator"))
-{
-    <div class="section-title">Settings</div>
-
-    <a href="#settingsSubmenu"
-       class="settings-toggle text-white text-decoration-none"
-       data-bs-toggle="collapse"
-       role="button"
-       aria-expanded="false"
-       aria-controls="settingsSubmenu"
-       id="settingsToggle">
-        <span><i class="bi bi-gear-fill me-2"></i><span>Settings</span></span>
-        <i class="bi bi-chevron-down toggle-icon"></i>
-    </a>
-
-    <div class="collapse" id="settingsSubmenu">
-
-        @* ── Super Admin only ── *@
-        @if (User.IsInRole("Super Admin"))
-        {
-       
-
-              <a class="d-block py-1 text-white text-decoration-none"
-                     asp-controller="OutsideGuides" asp-action="Index">
-                  <i class="bi bi-clipboard-check-fill me-2"></i><span>Outside Guide</span>
-             </a>
-              
-
-
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Drivers" asp-action="Arrange">
-                <i class="bi bi-sort-numeric-down me-2"></i><span>Arrange Drivers</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Guides" asp-action="Arrange">
-                <i class="bi bi-sort-numeric-down me-2"></i><span>Arrange Guides</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Drivers" asp-action="Index">
-                <i class="bi bi-layers-half me-2"></i><span>Drivers</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Guides" asp-action="Index">
-                <i class="bi bi-person-badge me-2"></i><span>Guides</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Operators" asp-action="Index">
-                <i class="bi bi-person-workspace me-2"></i><span>User</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="OperatorList" asp-action="Index">
-                <i class="bi bi-people-fill me-2"></i><span>Operators List</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Nationalities" asp-action="Index">
-                <i class="bi bi-flag-fill me-2"></i><span>Nationality</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Roles" asp-action="Index">
-                <i class="bi bi-person-badge-fill me-2"></i><span>Roles</span>
-            </a>
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="GuestBriefing" asp-action="Index">
-                <i class="bi bi-people-fill me-2"></i><span>Guest Briefing</span>
-            </a>
-
-           <a class="d-block py-1 text-white text-decoration-none"
-                asp-controller="Batches" asp-action="Index">
-                <i class="bi bi-people-fill me-2"></i><span>Batches</span>
-           </a>
-
-           
-           <a class="d-block py-1 text-white text-decoration-none"
-                 asp-controller="BatchAssignments" asp-action="Index">
-                        <i class="bi bi-calendar2-check-fill me-2"></i><span>Assign Batches</span>
-           </a>
-
-        }
-
-        @* ── Admin only ── *@
-        @if (User.IsInRole("Admin"))
-        {
-            <a class="d-block py-1 text-white text-decoration-none"
-               asp-controller="Operators" asp-action="Index">
-                <i class="bi bi-person-workspace me-2"></i><span>User</span>
-            </a>
-        }
-
-        @* ── Operator only ── *@
-        @if (User.IsInRole("Operator"))
-        {
-            <a class="d-block py-1 text-white text-decoration-none"
-                  asp-controller="OutsideGuides" asp-action="Index">
-                <i class="bi bi-clipboard-check-fill me-2"></i><span>Outside Guide</span>
-            </a>
-        }
-
-
-    </div>
-
-                  
-                
-       
-
-            <!-- ── REPORTS ─────────────────────────────────────── -->
-            @if (User.IsInRole("Admin") || User.IsInRole("Super Admin"))
-            {
-                <div class="section-title">Reports</div>
-                <div class="nav-item mt-2">
-                    <a class="nav-link d-flex justify-content-between align-items-center text-white fw-semibold"
-                       href="#reportsSubmenu"
-                       data-bs-toggle="collapse"
-                       role="button"
-                       aria-expanded="false"
-                       aria-controls="reportsSubmenu"
-                       id="reportsToggle">
-                        <span><i class="bi bi-bar-chart-line-fill me-2"></i>Reports</span>
-                        <i class="bi bi-chevron-down small toggle-icon"></i>
-                    </a>
-
-                    <div class="collapse ms-3 mt-1" id="reportsSubmenu">
-
-
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="DriverAttendance">
-                            <i class="bi bi-calendar-check me-2"></i><span class="submenu-text">Driver Attendance</span>
-                        </a>
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="GuideAttendance">
-                            <i class="bi bi-calendar-check me-2"></i><span class="submenu-text">Guide Attendance</span>
-                        </a>
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="DriverDtr">
-                            <i class="bi bi-clock-history me-2"></i><span class="submenu-text">Driver DTR</span>
-                        </a>
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="GuideDtr">
-                            <i class="bi bi-clock-history me-2"></i><span class="submenu-text">Guide DTR</span>
-                        </a>
-
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                               asp-controller="Reports" asp-action="OutsideGuideDtr">
-                            <i class="bi bi-clock-history me-2"></i><span class="submenu-text">Outside Guide DTR</span>
-                        </a>
-
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="Area">
-                            <i class="bi bi-geo-alt me-2"></i><span class="submenu-text">Area</span>
-                        </a>
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="Guest">
-                            <i class="bi bi-person me-2"></i><span class="submenu-text">Guest</span>
-                        </a>
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="Nationality">
-                            <i class="bi bi-globe me-2"></i><span class="submenu-text">Nationality</span>
-                        </a>
-                        <a class="d-block py-1 text-white text-decoration-none d-flex align-items-center"
-                           asp-controller="Reports" asp-action="Operator">
-                            <i class="bi bi-building me-2"></i><span class="submenu-text">Operator</span>
-                        </a>
-                    </div>
-                </div>
-            }
-        }
-
-        <!-- ── ABOUT ────────────────────────────────────────── -->
-        <div class="section-title">About</div>
-        <a asp-controller="Home" asp-action="About">
-            <i class="bi bi-info-circle-fill me-2"></i><span>About Us</span>
+        <!-- Brand Lockup -->
+        <a class="sidebar-brand" asp-controller="Dashboard" asp-action="Index" title="Alegria Canyoneering Dashboard">
+            <img src="~/images/alegrialogo2025.jpeg" alt="Alegria Logo" class="sidebar-brand-logo" />
+            <div class="sidebar-brand-text">
+                <div class="sidebar-brand-title">Alegria Canyoneering</div>
+                <div class="sidebar-brand-sub">Web Booking</div>
+            </div>
         </a>
-  
 
-    </nav><!-- /sidebar -->
+        <!-- ── MAIN ─────────────────────────────────────────── -->
+        @if (isSuperAdmin || isAdmin || isOperator || isStaff)
+        {
+            <div class="section-title">Main</div>
+            <a class="sidebar-link @(IsActive("Dashboard", "Index") ? "active" : "")"
+               asp-controller="Dashboard" asp-action="Index"
+               title="Dashboard"
+               aria-current="@(IsActive("Dashboard", "Index") ? "page" : null)">
+                <i class="bi bi-grid-1x2-fill"></i>
+                <span class="nav-label">Dashboard</span>
+            </a>
+        }
+
+        @if (isSuperAdmin || isOperator)
+        {
+            <a class="sidebar-link @(IsActive("Guest", "NewBooking") ? "active" : "")"
+               asp-controller="Guest" asp-action="NewBooking"
+               title="New Booking"
+               aria-current="@(IsActive("Guest", "NewBooking") ? "page" : null)">
+                <i class="bi bi-calendar-plus-fill"></i>
+                <span class="nav-label">New Booking</span>
+            </a>
+        }
+
+        @if (isSuperAdmin || isAdmin || isOperator)
+        {
+            <a class="sidebar-link @(IsActive("Guest", "SaveGuest") ? "active" : "")"
+               asp-controller="Guest" asp-action="SaveGuest"
+               title="Save Guest"
+               aria-current="@(IsActive("Guest", "SaveGuest") ? "page" : null)">
+                <i class="bi bi-person-plus-fill"></i>
+                <span class="nav-label">Save Guest</span>
+            </a>
+            <a class="sidebar-link @(IsActive("Reserve", "ReserveBooking") ? "active" : "")"
+               asp-controller="Reserve" asp-action="ReserveBooking"
+               title="Reserve Bookings"
+               aria-current="@(IsActive("Reserve", "ReserveBooking") ? "page" : null)">
+                <i class="bi bi-journal-check"></i>
+                <span class="nav-label">Reserve Bookings</span>
+            </a>
+        }
+
+        @if (isSuperAdmin || isAdmin || isOperator || isStaff)
+        {
+            <a class="sidebar-link @(IsActive("Reserve", "BookedGuest") ? "active" : "")"
+               asp-controller="Reserve" asp-action="BookedGuest"
+               title="Booked Guest"
+               aria-current="@(IsActive("Reserve", "BookedGuest") ? "page" : null)">
+                <i class="bi bi-clipboard2-check-fill"></i>
+                <span class="nav-label">Booked Guest</span>
+            </a>
+        }
+
+        @if (isSuperAdmin || isAdmin)
+        {
+            <a class="sidebar-link @(IsActive("Reserve", "ScanGuestInfo") ? "active" : "")"
+               asp-controller="Reserve" asp-action="ScanGuestInfo"
+               title="Guest Check-In"
+               aria-current="@(IsActive("Reserve", "ScanGuestInfo") ? "page" : null)">
+                <i class="bi bi-qr-code-scan"></i>
+                <span class="nav-label">Guest Check-In</span>
+            </a>
+        }
+
+        <!-- ── MANAGEMENT / SETTINGS ────────────────────────── -->
+        @if (isSuperAdmin || isAdmin || isOperator)
+        {
+            <div class="section-title">Management</div>
+
+            <a href="#settingsSubmenu"
+               class="nav-group-toggle @(isSettingsActive ? "expanded" : "")"
+               data-bs-toggle="collapse"
+               role="button"
+               aria-expanded="@(isSettingsActive ? "true" : "false")"
+               aria-controls="settingsSubmenu"
+               id="settingsToggle"
+               title="Settings">
+                <i class="bi bi-sliders2 nav-icon"></i>
+                <span class="nav-label">Settings</span>
+                <i class="bi bi-chevron-down toggle-icon"></i>
+            </a>
+
+            <div class="collapse sidebar-submenu @(isSettingsActive ? "show" : "")" id="settingsSubmenu">
+                @if (isSuperAdmin)
+                {
+                    <a class="sidebar-sublink @(IsActive("OutsideGuides") ? "active" : "")"
+                       asp-controller="OutsideGuides" asp-action="Index">
+                        <i class="bi bi-person-badge-fill"></i><span>Outside Guide</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Drivers", "Arrange") ? "active" : "")"
+                       asp-controller="Drivers" asp-action="Arrange">
+                        <i class="bi bi-sort-numeric-down"></i><span>Arrange Drivers</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Guides", "Arrange") ? "active" : "")"
+                       asp-controller="Guides" asp-action="Arrange">
+                        <i class="bi bi-sort-numeric-down"></i><span>Arrange Guides</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Drivers", "Index") ? "active" : "")"
+                       asp-controller="Drivers" asp-action="Index">
+                        <i class="bi bi-car-front-fill"></i><span>Drivers</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Guides", "Index") ? "active" : "")"
+                       asp-controller="Guides" asp-action="Index">
+                        <i class="bi bi-compass-fill"></i><span>Guides</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Operators") ? "active" : "")"
+                       asp-controller="Operators" asp-action="Index">
+                        <i class="bi bi-person-workspace"></i><span>Users</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("OperatorList") ? "active" : "")"
+                       asp-controller="OperatorList" asp-action="Index">
+                        <i class="bi bi-building-fill"></i><span>Operators List</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Nationalities") ? "active" : "")"
+                       asp-controller="Nationalities" asp-action="Index">
+                        <i class="bi bi-flag-fill"></i><span>Nationality</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Roles") ? "active" : "")"
+                       asp-controller="Roles" asp-action="Index">
+                        <i class="bi bi-shield-check"></i><span>Roles</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("GuestBriefing") ? "active" : "")"
+                       asp-controller="GuestBriefing" asp-action="Index">
+                        <i class="bi bi-megaphone-fill"></i><span>Guest Briefing</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("Batches") ? "active" : "")"
+                       asp-controller="Batches" asp-action="Index">
+                        <i class="bi bi-layers-fill"></i><span>Batches</span>
+                    </a>
+                    <a class="sidebar-sublink @(IsActive("BatchAssignments") ? "active" : "")"
+                       asp-controller="BatchAssignments" asp-action="Index">
+                        <i class="bi bi-calendar2-check-fill"></i><span>Assign Batches</span>
+                    </a>
+                }
+
+                @if (isAdmin)
+                {
+                    <a class="sidebar-sublink @(IsActive("Operators") ? "active" : "")"
+                       asp-controller="Operators" asp-action="Index">
+                        <i class="bi bi-person-workspace"></i><span>Users</span>
+                    </a>
+                }
+
+                @if (isOperator)
+                {
+                    <a class="sidebar-sublink @(IsActive("OutsideGuides") ? "active" : "")"
+                       asp-controller="OutsideGuides" asp-action="Index">
+                        <i class="bi bi-person-badge-fill"></i><span>Outside Guide</span>
+                    </a>
+                }
+            </div>
+        }
+
+        <!-- ── REPORTS ──────────────────────────────────────── -->
+        @if (isSuperAdmin || isAdmin)
+        {
+            <div class="section-title">Analytics</div>
+
+            <a href="#reportsSubmenu"
+               class="nav-group-toggle @(isReportsActive ? "expanded" : "")"
+               data-bs-toggle="collapse"
+               role="button"
+               aria-expanded="@(isReportsActive ? "true" : "false")"
+               aria-controls="reportsSubmenu"
+               id="reportsToggle"
+               title="Reports">
+                <i class="bi bi-bar-chart-line-fill nav-icon"></i>
+                <span class="nav-label">Reports</span>
+                <i class="bi bi-chevron-down toggle-icon"></i>
+            </a>
+
+            <div class="collapse sidebar-submenu @(isReportsActive ? "show" : "")" id="reportsSubmenu">
+                <a class="sidebar-sublink @(IsActive("Reports", "DriverAttendance") ? "active" : "")"
+                   asp-controller="Reports" asp-action="DriverAttendance">
+                    <i class="bi bi-calendar-check"></i><span>Driver Attendance</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "GuideAttendance") ? "active" : "")"
+                   asp-controller="Reports" asp-action="GuideAttendance">
+                    <i class="bi bi-calendar-check"></i><span>Guide Attendance</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "DriverDtr") ? "active" : "")"
+                   asp-controller="Reports" asp-action="DriverDtr">
+                    <i class="bi bi-clock-history"></i><span>Driver DTR</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "GuideDtr") ? "active" : "")"
+                   asp-controller="Reports" asp-action="GuideDtr">
+                    <i class="bi bi-clock-history"></i><span>Guide DTR</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "OutsideGuideDtr") ? "active" : "")"
+                   asp-controller="Reports" asp-action="OutsideGuideDtr">
+                    <i class="bi bi-clock-history"></i><span>Outside Guide DTR</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "Area") ? "active" : "")"
+                   asp-controller="Reports" asp-action="Area">
+                    <i class="bi bi-geo-alt"></i><span>Area</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "Guest") ? "active" : "")"
+                   asp-controller="Reports" asp-action="Guest">
+                    <i class="bi bi-people"></i><span>Guest</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "Nationality") ? "active" : "")"
+                   asp-controller="Reports" asp-action="Nationality">
+                    <i class="bi bi-globe2"></i><span>Nationality</span>
+                </a>
+                <a class="sidebar-sublink @(IsActive("Reports", "Operator") ? "active" : "")"
+                   asp-controller="Reports" asp-action="Operator">
+                    <i class="bi bi-building"></i><span>Operator</span>
+                </a>
+            </div>
+        }
+
+        <!-- ── SYSTEM ───────────────────────────────────────── -->
+        <div class="section-title">System</div>
+        <a class="sidebar-link @(IsActive("Home", "About") ? "active" : "")"
+           asp-controller="Home" asp-action="About"
+           title="About Us"
+           aria-current="@(IsActive("Home", "About") ? "page" : null)">
+            <i class="bi bi-info-circle-fill"></i>
+            <span class="nav-label">About Us</span>
+        </a>
+
+    </nav>
+
     <!-- ══════════════════════════════════════════════════════
          MAIN CONTENT
          ══════════════════════════════════════════════════════ -->
     <main class="main-content" role="main">
-        <div class="pb-3">
+        <div class="page-body">
             @RenderBody()
         </div>
 
-        <footer class="pt-3 mt-5 text-muted bg-white" id="siteFooter">
-            <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center py-3">
+        <footer id="siteFooter">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-1">
                 <div>
-                    &copy; 2025 - <strong>Alegria Canyoneering WebBooking</strong>. All rights reserved.
+                    &copy; @DateTime.Now.Year <strong>Alegria Canyoneering WebBooking</strong>. All rights reserved.
                 </div>
-                <div class="small mt-2 mt-md-0">
+                <div>
                     Published by
-                    <a href="https://www.facebook.com/jcit2015"
-                       class="text-decoration-none text-primary fw-semibold">
+                    <a href="https://www.facebook.com/jcit2015" target="_blank" rel="noopener noreferrer">
                         JustClick Integrated Solutions Inc.
                     </a>
                 </div>
@@ -422,133 +442,129 @@
     <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 
     <script>
-        // ── DataTable ──────────────────────────────────────────────
+        // ── Optional Legacy #example1 DataTable (only if present) ──
         $(function () {
-            $("#example1").DataTable({
-                responsive: true,
-                lengthChange: true,
-                autoWidth: false,
-                pageLength: 10,
-                lengthMenu: [[10, 20, 30, 40, 50, 60], [10, 20, 30, 40, 50, 60, 70, 80]],
-                order: [[1, "desc"]],
-                language: {
-                    paginate: { previous: "Previous", next: "Next" },
-                    info: "Showing _START_ to _END_ of _TOTAL_ entries"
-                }
-            });
+            if ($("#example1").length && !$.fn.DataTable.isDataTable("#example1")) {
+                $("#example1").DataTable({
+                    responsive: true,
+                    lengthChange: true,
+                    autoWidth: false,
+                    pageLength: 10,
+                    lengthMenu: [[10, 20, 30, 50, 100], [10, 20, 30, 50, 100]],
+                    order: [[1, "desc"]],
+                    language: {
+                        paginate: { previous: "Previous", next: "Next" },
+                        info: "Showing _START_ to _END_ of _TOTAL_ entries"
+                    }
+                });
+            }
         });
 
-        // ── Sidebar elements ───────────────────────────────────────
-        const sidebar   = document.getElementById("sidebar");
-        const header    = document.getElementById("mainHeader");
-        const toggleBtn = document.querySelector(".header_toggle");
+        // ── Sidebar Shell State ────────────────────────────────────
+        (function () {
+            const sidebar   = document.getElementById("sidebar");
+            const header    = document.getElementById("mainHeader");
+            const toggleBtn = document.querySelector(".header_toggle");
+            const STORAGE_KEY = "alegria_sidebar_collapsed";
 
-        // Backdrop (mobile overlay tap-to-close)
-        const backdrop = document.createElement("div");
-        backdrop.className = "sidebar-backdrop";
-        document.body.appendChild(backdrop);
+            const backdrop = document.createElement("div");
+            backdrop.className = "sidebar-backdrop";
+            document.body.appendChild(backdrop);
 
-        const isMobile = () => window.innerWidth <= 768;
+            const isMobile = () => window.innerWidth <= 768;
+            let wasCollapsed = false;
 
-        // Track whether sidebar was collapsed before going mobile
-        let wasCollapsed = false;
+            // Restore desktop collapsed preference
+            if (!isMobile() && localStorage.getItem(STORAGE_KEY) === "1") {
+                sidebar.classList.add("collapsed");
+                header.classList.add("collapsed");
+                toggleBtn.setAttribute("aria-expanded", "false");
+            }
 
-        // ── Close all Bootstrap dropdowns inside sidebar ───────────
-        function closeAllDropdowns() {
-            sidebar.querySelectorAll(".collapse.show").forEach(el => {
-                const bs = bootstrap.Collapse.getInstance(el);
-                if (bs) bs.hide();
-                else el.classList.remove("show");
-            });
-            sidebar.querySelectorAll("[aria-expanded='true']").forEach(el => {
-                el.setAttribute("aria-expanded", "false");
-                el.classList.remove("expanded");
-            });
-        }
+            function closeAllDropdowns() {
+                sidebar.querySelectorAll(".collapse.show").forEach(el => {
+                    const bs = bootstrap.Collapse.getInstance(el);
+                    if (bs) bs.hide();
+                    else el.classList.remove("show");
+                });
+                sidebar.querySelectorAll("[aria-expanded='true']").forEach(el => {
+                    el.setAttribute("aria-expanded", "false");
+                    el.classList.remove("expanded");
+                });
+            }
 
-        // ── Hamburger click ────────────────────────────────────────
-        toggleBtn.addEventListener("click", () => {
-            if (isMobile()) {
-                const isOpen = sidebar.classList.toggle("mobile-open");
-                if (isOpen) {
-                    // Opening: strip collapsed so full text shows
-                    wasCollapsed = sidebar.classList.contains("collapsed");
-                    sidebar.classList.remove("collapsed");
-                    header.classList.remove("collapsed");
-                } else {
-                    // Closing: restore collapsed state if it was set
-                    if (wasCollapsed) {
+            toggleBtn.addEventListener("click", () => {
+                if (isMobile()) {
+                    const isOpen = sidebar.classList.toggle("mobile-open");
+                    if (isOpen) {
+                        wasCollapsed = sidebar.classList.contains("collapsed");
+                        sidebar.classList.remove("collapsed");
+                        header.classList.remove("collapsed");
+                    } else if (wasCollapsed) {
                         sidebar.classList.add("collapsed");
                         header.classList.add("collapsed");
                     }
+                    backdrop.classList.toggle("active", isOpen);
+                    toggleBtn.setAttribute("aria-expanded", String(isOpen));
+                } else {
+                    const isCollapsing = !sidebar.classList.contains("collapsed");
+                    sidebar.classList.toggle("collapsed");
+                    header.classList.toggle("collapsed");
+                    localStorage.setItem(STORAGE_KEY, isCollapsing ? "1" : "0");
+
+                    if (isCollapsing) closeAllDropdowns();
+                    toggleBtn.setAttribute("aria-expanded", String(!isCollapsing));
                 }
-                backdrop.classList.toggle("active", isOpen);
-                toggleBtn.setAttribute("aria-expanded", String(isOpen));
-            } else {
-                // Desktop: collapse to icon-only rail
-                const isCollapsing = !sidebar.classList.contains("collapsed");
-                sidebar.classList.toggle("collapsed");
-                header.classList.toggle("collapsed");
+            });
 
-                if (isCollapsing) closeAllDropdowns();
+            // Expanding a group while sidebar is collapsed on desktop expands sidebar first
+            sidebar.querySelectorAll(".nav-group-toggle").forEach(toggle => {
+                toggle.addEventListener("click", () => {
+                    if (!isMobile() && sidebar.classList.contains("collapsed")) {
+                        sidebar.classList.remove("collapsed");
+                        header.classList.remove("collapsed");
+                        localStorage.setItem(STORAGE_KEY, "0");
+                        toggleBtn.setAttribute("aria-expanded", "true");
+                    }
+                });
+            });
 
-                const expanded = toggleBtn.getAttribute("aria-expanded") === "true";
-                toggleBtn.setAttribute("aria-expanded", String(!expanded));
-            }
-        });
-
-        // ── Tap backdrop → close mobile sidebar ───────────────────
-        backdrop.addEventListener("click", () => {
-            sidebar.classList.remove("mobile-open");
-            backdrop.classList.remove("active");
-            toggleBtn.setAttribute("aria-expanded", "false");
-            if (wasCollapsed) {
-                sidebar.classList.add("collapsed");
-                header.classList.add("collapsed");
-            }
-        });
-
-        // ── Resize: desktop → clean up mobile state ───────────────
-        window.addEventListener("resize", () => {
-            if (!isMobile()) {
+            backdrop.addEventListener("click", () => {
                 sidebar.classList.remove("mobile-open");
                 backdrop.classList.remove("active");
+                toggleBtn.setAttribute("aria-expanded", "false");
                 if (wasCollapsed) {
                     sidebar.classList.add("collapsed");
                     header.classList.add("collapsed");
                 }
-            }
-        });
-
-        // ── Settings chevron rotation ──────────────────────────────
-        const settingsToggle  = document.getElementById("settingsToggle");
-        const settingsSubmenu = document.getElementById("settingsSubmenu");
-
-        if (settingsSubmenu && settingsToggle) {
-            settingsSubmenu.addEventListener("shown.bs.collapse", () => {
-                settingsToggle.classList.add("expanded");
-                settingsToggle.setAttribute("aria-expanded", "true");
             });
-            settingsSubmenu.addEventListener("hidden.bs.collapse", () => {
-                settingsToggle.classList.remove("expanded");
-                settingsToggle.setAttribute("aria-expanded", "false");
-            });
-        }
 
-        // ── Reports chevron rotation ───────────────────────────────
-        const reportsToggle  = document.getElementById("reportsToggle");
-        const reportsSubmenu = document.getElementById("reportsSubmenu");
+            window.addEventListener("resize", () => {
+                if (!isMobile()) {
+                    sidebar.classList.remove("mobile-open");
+                    backdrop.classList.remove("active");
+                }
+            });
 
-        if (reportsSubmenu && reportsToggle) {
-            reportsSubmenu.addEventListener("shown.bs.collapse", () => {
-                reportsToggle.classList.add("expanded");
-                reportsToggle.setAttribute("aria-expanded", "true");
+            // Bind chevron rotation for Settings & Reports
+            [
+                ["settingsToggle", "settingsSubmenu"],
+                ["reportsToggle", "reportsSubmenu"]
+            ].forEach(([toggleId, menuId]) => {
+                const t = document.getElementById(toggleId);
+                const m = document.getElementById(menuId);
+                if (t && m) {
+                    m.addEventListener("shown.bs.collapse", () => {
+                        t.classList.add("expanded");
+                        t.setAttribute("aria-expanded", "true");
+                    });
+                    m.addEventListener("hidden.bs.collapse", () => {
+                        t.classList.remove("expanded");
+                        t.setAttribute("aria-expanded", "false");
+                    });
+                }
             });
-            reportsSubmenu.addEventListener("hidden.bs.collapse", () => {
-                reportsToggle.classList.remove("expanded");
-                reportsToggle.setAttribute("aria-expanded", "false");
-            });
-        }
+        })();
     </script>
 
     @await RenderSectionAsync("Scripts", required: false)

@@ -31,19 +31,19 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         private readonly IWebHostEnvironment _environment;
         private readonly ILogger<GuestController> _logger;
         private readonly IMemoryCache _cache;
-        public GuestController(ApplicationDbContext context, IWebHostEnvironment environment, ILogger<GuestController> logger, IMemoryCache cache)
+        private readonly IAppCacheService _appCache;
+        public GuestController(
+            ApplicationDbContext context,
+            IWebHostEnvironment environment,
+            ILogger<GuestController> logger,
+            IMemoryCache cache,
+            IAppCacheService appCache)
         {
             _context = context;
             _environment = environment;
             _logger = logger;
             _cache = cache;
-            // Test connection
-            if (!_context.Database.CanConnect())
-            {
-                throw new Exception("Cannot connect to database. Please check your connection string.");
-            }
-
-            _cache = cache;
+            _appCache = appCache;
         }
 
 
@@ -202,8 +202,12 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             }
             else
             {
-                // Admin / Super Admin — see all
-                operators = await _context.Operators.ToListAsync();
+                // Admin / Super Admin — cached operator list for fast NewBooking page loads
+                var (cachedOps, _) = await _appCache.GetOrCreateAsync(
+                    CacheKeys.OperatorsDropdown,
+                    TimeSpan.FromMinutes(3),
+                    () => _context.Operators.AsNoTracking().ToListAsync());
+                operators = cachedOps;
                 operatorLocked = false;
             }
 
@@ -259,9 +263,31 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
             ViewBag.CurrentBatch = batch;
             ViewBag.MainGuestId = id;
+            ViewBag.ExistingBatchGuests = Array.Empty<object>();
 
             if (!string.IsNullOrEmpty(batch))
             {
+                var existingBatchGuests = await _context.Guests
+                    .AsNoTracking()
+                    .Include(g => g.NationalityEntity)
+                    .Where(g => g.Batch == batch && g.BookingStatus != (int)Guest.BookingStatusEnum.canceled)
+                    .OrderBy(g => g.Id)
+                    .Select(g => new
+                    {
+                        id = g.Id,
+                        fullname = g.Fullname ?? "",
+                        age = g.Age ?? "",
+                        gender = g.Gender ?? "",
+                        nationalityType = g.NationalityType ?? "",
+                        nationalityId = g.NationalityId,
+                        nationalityName = g.NationalityEntity != null
+                            ? g.NationalityEntity.NatName
+                            : (g.NationalityId == 1 ? "Within Cebu Province" : (g.NationalityId == 2 ? "Outside Cebu Province" : "N/A"))
+                    })
+                    .ToListAsync();
+
+                ViewBag.ExistingBatchGuests = existingBatchGuests;
+
                 var batchDetails = anticipatedGuests
                     .Where(g => g.Batch == batch)
                     .OrderBy(g => g.Id)
@@ -274,6 +300,8 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                     model.NewGuest.ArrivalDate = batchDetails.ArrivalDate;
                     model.NewGuest.Area = batchDetails.Area;
                     model.NewGuest.Batch = batchDetails.Batch;
+                    model.NewGuest.NationalityType = batchDetails.NationalityType;
+                    model.NewGuest.NationalityId = batchDetails.NationalityId;
                 }
             }
 
@@ -374,6 +402,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                     }
 
                     await _context.SaveChangesAsync();
+                    _appCache.InvalidateDashboard();
 
                     // ✅ Photo is linked to the FIRST guest's RFID code
                     if (Photo != null && Photo.Length > 0)
@@ -507,22 +536,29 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         {
             try
             {
-                var nationalities = await _context.Nationalities
-                    .Where(n => n.NatName != "Within Cebu Province" &&
-                                n.NatName != "Outside Cebu Province")
-                    .OrderBy(n => n.NatName)
-                    .Select(n => new
-                    {
-                        n.id,      // Return Id
-                        n.NatName  // Return Name
-                    })
-                    .ToListAsync();
+                var (nationalities, fromCache) = await _appCache.GetOrCreateAsync(
+                    CacheKeys.ForeignNationalities,
+                    TimeSpan.FromMinutes(30),
+                    async () => await _context.Nationalities
+                        .AsNoTracking()
+                        .Where(n => n.NatName != "Within Cebu Province" &&
+                                    n.NatName != "Outside Cebu Province")
+                        .OrderBy(n => n.NatName)
+                        .Select(n => new
+                        {
+                            n.id,
+                            n.NatName
+                        })
+                        .ToListAsync());
 
-                return Json(nationalities);  // Return the list of nationalities as JSON
+                Response.Headers["X-Cache"] = fromCache ? "HIT" : "MISS";
+                Response.Headers["Cache-Control"] = "public, max-age=300";
+
+                return Json(nationalities);
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { error = ex.Message });  // Return error if something goes wrong
+                return StatusCode(500, new { error = ex.Message });
             }
         }
 
@@ -555,6 +591,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -658,6 +695,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             {
                 // Save all changes
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
             }
             catch (DbUpdateConcurrencyException)
             {

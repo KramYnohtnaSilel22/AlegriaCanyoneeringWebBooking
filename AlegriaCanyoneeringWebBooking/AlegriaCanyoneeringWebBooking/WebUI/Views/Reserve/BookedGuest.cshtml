@@ -32,11 +32,11 @@
 
     .bg-filter {
         background: #fff; border-radius: 14px;
-        box-shadow: 0 2px 16px rgba(15,52,96,0.07);
-        border: 1px solid #e8edf5; padding: 0.85rem 1.25rem;
+        box-shadow: var(--shadow-card, 0 2px 16px rgba(15,52,96,0.07));
+        border: 1px solid #e6ecf5; padding: 0.85rem 1.25rem;
         margin-bottom: 1.25rem;
-        position: sticky; top: calc(var(--header-height,50px) + 8px);
-        z-index: 1020; display: inline-flex; width: auto; max-width: 100%;
+        position: sticky; top: calc(var(--header-height, 60px) + 10px);
+        z-index: 90; display: inline-flex; width: auto; max-width: 100%;
     }
     .bg-filter-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
     .bg-filter-label {
@@ -311,15 +311,24 @@
         // TOAST HELPER — showToast(message, type)
         // type: 'success' | 'danger' | 'warning' | 'info'
         // ─────────────────────────────────────────────────────────────
-        function showToast(message, type) {
-            type = type || 'success';
+        function showToast(message, typeOrTitle, maybeType) {
+            var type = 'success';
+            var customTitle = null;
+            if (maybeType) {
+                customTitle = typeOrTitle;
+                type = maybeType;
+            } else if (typeOrTitle) {
+                type = typeOrTitle;
+            }
             var map = {
-                success: { bg: '#22c55e', icon: 'bi-check-circle-fill',        title: 'Success'      },
-                danger:  { bg: '#ef4444', icon: 'bi-exclamation-triangle-fill', title: 'Error'        },
-                warning: { bg: '#f0a500', icon: 'bi-exclamation-circle-fill',   title: 'Warning'      },
+                success: { bg: '#15803d', icon: 'bi-check-circle-fill',         title: 'Success'      },
+                danger:  { bg: '#b91c1c', icon: 'bi-exclamation-triangle-fill', title: 'Error'        },
+                error:   { bg: '#b91c1c', icon: 'bi-exclamation-triangle-fill', title: 'Error'        },
+                warning: { bg: '#b45309', icon: 'bi-exclamation-circle-fill',   title: 'Warning'      },
                 info:    { bg: '#1a6ef5', icon: 'bi-info-circle-fill',          title: 'Notification' }
             };
-            var m  = map[type] || map.success;
+            var m  = map[String(type).toLowerCase()] || map.success;
+            var title = customTitle || m.title;
             var id = 'bgt-' + Date.now();
             var html =
                 '<div id="' + id + '" class="toast border-0 text-white"'
@@ -327,7 +336,7 @@
                 + ' role="alert" aria-atomic="true" data-bs-delay="4000">'
                 + '<div class="toast-header border-0 text-white" style="background:transparent;">'
                 + '<i class="bi ' + m.icon + ' me-2"></i>'
-                + '<strong class="me-auto">' + m.title + '</strong>'
+                + '<strong class="me-auto">' + title + '</strong>'
                 + '<button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>'
                 + '</div>'
                 + '<div class="toast-body" style="padding-top:0;">' + message + '</div>'
@@ -415,18 +424,8 @@
                         { data: 'totalGuests' },
                         {
                             data: 'operatorName',
-                            render: function (d, type, row) {
-                                var opName = d && d.trim() ? d : '<span class="text-muted">No Operator</span>';
-                                if (canEditOperator) {
-                                    var safeName = (d || '').replace(/"/g, '&quot;');
-                                    return '<div class="d-flex align-items-center justify-content-between gap-2">'
-                                        + '<span>' + opName + '</span>'
-                                        + '<button type="button" class="btn btn-sm btn-outline-primary border-0 py-0 px-1 btn-edit-batch-operator" data-batch="' + row.batch + '" data-operator-id="' + (row.operatorId || '') + '" data-operator-name="' + safeName + '" title="Edit Operator">'
-                                        + '<i class="bi bi-pencil-square" style="font-size:0.85rem;"></i>'
-                                        + '</button>'
-                                        + '</div>';
-                                }
-                                return opName;
+                            render: function (d) {
+                                return d && d.trim() ? d : '<span class="text-muted">No Operator</span>';
                             }
                         },
                         {

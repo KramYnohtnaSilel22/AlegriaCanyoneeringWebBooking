@@ -1,4 +1,4 @@
-﻿@model IEnumerable<TourismReportViewModel>
+@model IEnumerable<TourismReportViewModel>
 <link href="~/css/ReportsNationality.css" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
@@ -432,7 +432,7 @@
                                     <tr>
                                         <td><span class="seq-badge">@seq</span></td>
                                         <td style="text-align:left;">
-                                            <span class="nationality-flag">🌐</span>
+                                            <span class="nationality-flag"><i class="bi bi-globe2 text-primary"></i></span>
                                             <span class="fw-semibold">@item.Label</span>
                                         </td>
                                         <td>@item.OtherProvinceMale</td>

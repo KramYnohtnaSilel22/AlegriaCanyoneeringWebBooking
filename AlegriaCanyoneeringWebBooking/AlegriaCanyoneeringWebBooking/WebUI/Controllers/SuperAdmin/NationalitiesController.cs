@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AlegriaCanyoneeringWebBooking.Models;
@@ -10,10 +10,12 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
     public class NationalitiesController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly IAppCacheService _appCache;
 
-        public NationalitiesController(ApplicationDbContext context)
+        public NationalitiesController(ApplicationDbContext context, IAppCacheService appCache)
         {
             _context = context;
+            _appCache = appCache;
         }
 
         // GET: Nationalities/Index
@@ -129,6 +131,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                 // Add and save the new nationality
                 _context.Nationalities.Add(nationality);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateNationalities();
 
                 // Return JSON success for AJAX
                 return Json(new
@@ -197,6 +200,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             {
                 _context.Update(nationality);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateNationalities();
 
                 return Json(new
                 {
@@ -252,6 +256,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 _context.Nationalities.Remove(nationality);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateNationalities();
 
                 return Json(new
                 {

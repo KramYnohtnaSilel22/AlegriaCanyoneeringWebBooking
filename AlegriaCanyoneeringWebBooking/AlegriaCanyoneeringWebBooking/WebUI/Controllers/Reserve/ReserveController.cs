@@ -19,20 +19,20 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         private readonly IWebHostEnvironment _environment;
         private readonly ILogger<GuestController> _logger;
         private readonly IGuestService _guestService;
+        private readonly IAppCacheService _appCache;
 
         public ReserveController(
             ApplicationDbContext context,
             IWebHostEnvironment environment,
             ILogger<GuestController> logger,
-            IGuestService guestService)
+            IGuestService guestService,
+            IAppCacheService appCache)
         {
             _context = context;
             _environment = environment;
             _logger = logger;
             _guestService = guestService;
-
-            if (!_context.Database.CanConnect())
-                throw new Exception("Cannot connect to database. Please check your connection string.");
+            _appCache = appCache;
         }
 
         // =========================================================
@@ -526,6 +526,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                     guest.BookingStatus = Guest.Status.Confirmed;
 
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
                 return Json(new { success = true, message = "Successfully confirmed" });
             }
             catch (Exception ex)
@@ -561,6 +562,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                 int count = guestsToDelete.Count;
                 _context.Guests.RemoveRange(guestsToDelete);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
 
                 return Json(new { success = true, message = $"Successfully deleted batch {batchNumbers} ({count} guest{(count > 1 ? "s" : "")})." });
             }
@@ -586,6 +588,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 _context.Guests.Remove(guest);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
 
                 return Json(new { success = true, message = $"Guest \"{guest.Fullname}\" deleted successfully." });
             }
@@ -621,6 +624,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                 var count = reservedGuests.Count;
                 _context.Guests.RemoveRange(reservedGuests);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
 
                 return Json(new
                 {
@@ -651,6 +655,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
 
                 _context.Guests.Remove(guest);
                 await _context.SaveChangesAsync();
+                _appCache.InvalidateDashboard();
 
                 return Json(new { success = true, message = $"Guest \"{guest.Fullname}\" deleted from reserved bookings." });
             }

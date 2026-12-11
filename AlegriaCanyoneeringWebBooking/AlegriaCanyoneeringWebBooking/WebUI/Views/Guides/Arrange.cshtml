@@ -1,4 +1,4 @@
-﻿@model List<AlegriaCanyoneeringWebBooking.WebUI.ViewModel.GuideQueueItem>
+@model List<AlegriaCanyoneeringWebBooking.WebUI.ViewModel.GuideQueueItem>
 @{
     ViewData["Title"] = "Arrange Guide Queue";
 }
@@ -314,6 +314,7 @@
 
     <!-- Queue Table -->
     <div class="aq-card">
+        <div class="table-responsive">
         <table id="queueTable">
             <thead>
                 <tr>
@@ -393,6 +394,7 @@
                 }
             </tbody>
         </table>
+        </div>
     </div>
 
     <!-- Footer -->

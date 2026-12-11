@@ -1,189 +1,478 @@
-﻿/* Base resets */
-body {
-    font-family: Arial, sans-serif;
-    margin: 0;
-    padding: 0;
-    background: white;
+/* ============================================================
+   ALEGRIA CANYONEERING — Wristband Print Preview & Print Layout
+   Physical Strip Size Preserved: 260mm x 40mm (80mm + 180mm)
+   ============================================================ */
+
+:root {
+    --wb-navy-950: #0a2240;
+    --wb-navy: #0f3460;
+    --wb-blue: #1a6ef5;
+    --wb-blue-soft: #eff6ff;
+    --wb-blue-border: #dbeafe;
+    --wb-amber: #f0a500;
+    --wb-canvas: #eef2f8;
+    --wb-ink: #0f172a;
+    --wb-muted: #64748b;
+    --wb-border: #cbd5e1;
 }
 
-/* Print Button */
-#printBtn {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    background: #2c5aa0;
-    color: white;
-    border: none;
-    padding: 12px 24px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: bold;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+    background: var(--wb-canvas);
+    color: var(--wb-ink);
+    -webkit-font-smoothing: antialiased;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+
+/* ── Top Print Preview Toolbar (Hidden in Print) ─────────── */
+.print-toolbar {
+    position: sticky;
+    top: 0;
     z-index: 1000;
-    transition: all 0.3s ease;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 12px rgba(15, 52, 96, 0.06);
+}
+
+.toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.toolbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+    .toolbar-brand img {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--wb-blue-border);
+    }
+
+.toolbar-title {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--wb-navy);
+    line-height: 1.15;
+}
+
+.toolbar-sub {
+    font-size: 0.74rem;
+    color: var(--wb-muted);
+    margin-top: 0.1rem;
+}
+
+.toolbar-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--wb-blue-soft);
+    color: var(--wb-navy);
+    border: 1px solid var(--wb-blue-border);
+}
+
+    .meta-pill strong {
+        font-weight: 800;
+        color: var(--wb-blue);
+    }
+
+.toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.btn-tb-close {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+    .btn-tb-close:hover {
+        background: #f8fafc;
+        border-color: #94a3b8;
+    }
+
+#printBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.58rem 1.25rem;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--wb-blue), var(--wb-navy));
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(26, 110, 245, 0.28);
+    transition: opacity 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
 
     #printBtn:hover {
-        background: #1e3d6f;
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+        opacity: 0.93;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(26, 110, 245, 0.36);
     }
 
-/* Tickets Container */
+/* ── Preview Sheet Wrapper (Screen Only) ─────────────────── */
+.preview-stage {
+    padding: 1.75rem 1.25rem 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: auto;
+}
+
+.preview-sheet {
+    background: #ffffff;
+    border: 1px solid #dde5f0;
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-shadow: 0 8px 32px rgba(15, 52, 96, 0.08);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.preview-sheet-caption {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--wb-muted);
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+/* ── Tickets Container (Exact 260mm Print Width) ─────────── */
 #ticketsContainer {
     display: flex;
     flex-direction: column;
     gap: 0;
-    width: 260mm; /* total width */
-    margin: 50px auto 0;
+    width: 260mm;
+    margin: 0 auto;
     padding: 0;
-    background: white;
-
+    background: #ffffff;
 }
 
-/* Single Ticket */
+/* ── Single Wristband Strip (Exact 260mm x 40mm) ─────────── */
 .ticket {
     width: 260mm;
     height: 40mm;
     display: flex;
-    border: 1px solid #000;
-    box-sizing: border-box;
-    overflow: hidden;
     flex-direction: row;
+    border: 1px dashed #64748b;
+    border-bottom: none;
+    background: #ffffff;
+    overflow: hidden;
+    page-break-inside: avoid;
+    break-inside: avoid;
 }
 
-/* Left Section - 80mm width */
+    .ticket:last-child {
+        border-bottom: 1px dashed #64748b;
+    }
+
+/* Left Brand + QR Band — Exact 80mm x 40mm */
 .ticket-left {
     width: 80mm;
     height: 40mm;
-    background: dodgerblue;
+    background: linear-gradient(135deg, #0a2240 0%, #0f3460 50%, #1557b0 100%);
+    border-right: 1.2mm solid var(--wb-amber);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 4mm;
-    box-sizing: border-box;
-    border: 2px solid;
+    padding: 3mm 4mm;
+    flex-shrink: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
 }
 
-/* Container for logo and QR side by side */
 .logo-qr-container {
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 6mm;
+    gap: 4.5mm;
     width: 100%;
 }
 
-/* Logo */
+/* Circular Logo */
 .logo {
-    width: 35mm;
-    height: 35mm;
-    background: white;
+    width: 32mm;
+    height: 32mm;
+    background: #ffffff;
     border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
 }
 
     .logo img {
-        max-width: 90%;
-        max-height: 90%;
+        width: 92%;
+        height: 92%;
+        object-fit: cover;
         border-radius: 50%;
     }
 
 .logo-placeholder {
-    font-size: 7px;
-    color: #2c5aa0;
+    font-size: 8px;
+    color: var(--wb-navy);
     text-align: center;
-    font-weight: bold;
+    font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-/* QR Code Container */
+/* High-Contrast QR Frame */
 .qr {
-    width: 35mm;
-    height: 35mm;
-    background: white;
-    padding: 1mm;
-    border-radius: 8px;
+    width: 33mm;
+    height: 33mm;
+    background: #ffffff;
+    padding: 1.5mm;
+    border-radius: 2.2mm;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
 }
 
     .qr img {
         width: 100%;
         height: 100%;
         object-fit: contain;
-        border-radius: 6px;
+        display: block;
     }
 
-/* QR Fallback */
 .qr-fallback {
-    width: 35mm;
-    height: 35mm;
-    background: white;
-    border: 1px solid #000;
-    border-radius: 8px;
+    width: 33mm;
+    height: 33mm;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 2.2mm;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 7px;
-    color: #000;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--wb-navy);
     text-align: center;
-    box-sizing: border-box;
+    padding: 2mm;
 }
 
-/* Right Section - 180mm width */
+/* Right Guest Information Band — Exact 180mm x 40mm */
 .ticket-right {
     width: 180mm;
     height: 40mm;
-    background: white; /* changed from dodgerblue to white */
-    color: #222; /* changed text color to dark */   
-    padding: 5mm;
-    box-sizing: border-box;
+    background: #ffffff;
+    color: var(--wb-ink);
+    padding: 3.5mm 6mm;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5mm;
+}
+
+.ticket-main-info {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    border: 2px solid;
-
 }
 
-/* Operator Name */
+.ticket-brand-kicker {
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #1a6ef5;
+    margin-bottom: 1mm;
+}
+
 .operator-name {
-    font-size: 16px;
-    font-weight: bold;
-    margin-bottom: 4mm;
-    color: #222; /* dark text */
-       color: #222;            /* dark text */
+    font-size: 10.5pt;
+    font-weight: 700;
+    color: #0f3460;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: 1.4mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-/* Guest Info */
 .guest-info {
-    font-size: 14px;
-    line-height: 1.2;
-    color: #222; /* dark text */
+    display: flex;
+    flex-direction: column;
+    gap: 1.2mm;
 }
 
 .guest-name {
-    font-weight: normal;
-    margin-bottom: 3mm;
-    color: #222; /* dark text */
+    font-size: 13.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ticket-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 4mm;
+    flex-wrap: wrap;
+    font-size: 8.5pt;
+    color: #475569;
+    font-weight: 500;
 }
 
 .date-time {
-    font-weight: normal;
+    display: inline-flex;
+    align-items: center;
+    gap: 1.2mm;
 }
 
-/* Hide print button when printing */
+.ticket-side-tag {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    text-align: right;
+    padding-left: 4mm;
+    border-left: 1px solid #e2e8f0;
+    flex-shrink: 0;
+    min-width: 34mm;
+}
+
+.side-tag-label {
+    font-size: 6.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.side-tag-batch {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11pt;
+    font-weight: 800;
+    color: #0f3460;
+    margin-top: 0.8mm;
+}
+
+.side-tag-pass {
+    display: inline-block;
+    margin-top: 1.4mm;
+    padding: 0.7mm 2.4mm;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 6.8pt;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* ── Print Media Rules (Zero Chrome, Exact Physical Strips) ─ */
 @media print {
+    @page {
+        margin: 6mm;
+    }
+
+    html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .print-toolbar,
+    .preview-sheet-caption,
     #printBtn {
         display: none !important;
+    }
+
+    .preview-stage {
+        padding: 0 !important;
+        display: block !important;
+        overflow: visible !important;
+    }
+
+    .preview-sheet {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        display: block !important;
+    }
+
+    #ticketsContainer {
+        margin: 0 !important;
+    }
+
+    .ticket {
+        border-color: #475569 !important;
+    }
+
+    .ticket-left,
+    .side-tag-pass {
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
     }
 }

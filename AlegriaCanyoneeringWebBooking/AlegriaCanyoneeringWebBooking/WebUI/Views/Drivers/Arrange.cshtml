@@ -1,4 +1,4 @@
-﻿@model List<AlegriaCanyoneeringWebBooking.WebUI.ViewModel.DriverQueueItem>
+@model List<AlegriaCanyoneeringWebBooking.WebUI.ViewModel.DriverQueueItem>
 @{
     ViewData["Title"] = "Arrange Driver Queue";
 }
@@ -314,6 +314,7 @@
 
     <!-- Queue Table -->
     <div class="aq-card">
+        <div class="table-responsive">
         <table id="queueTable">
             <thead>
                 <tr>
@@ -393,6 +394,7 @@
                 }
             </tbody>
         </table>
+        </div>
     </div>
 
     <!-- Footer -->

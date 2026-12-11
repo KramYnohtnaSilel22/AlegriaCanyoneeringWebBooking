@@ -1,8 +1,7 @@
-﻿@model GuestPaginationViewModel
-<link href="/css/GuestDetails.css" rel="stylesheet" />
+@model GuestPaginationViewModel
 
 @{
-    string FormatArrivalDate(string unixTimestamp)
+    string FormatArrivalDate(string? unixTimestamp)
     {
         if (string.IsNullOrEmpty(unixTimestamp))
             return "N/A";
@@ -17,30 +16,81 @@
     }
 }
 
+<style>
+    #guestOfTheDayModal .gotd-header {
+        background: linear-gradient(135deg, #0f3460, #1a6ef5);
+        color: #ffffff;
+        padding: 1rem 1.35rem;
+        border-bottom: none;
+    }
+
+    #guestOfTheDayModal .gotd-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 0.75rem 1.35rem;
+        background: #f8fafd;
+        border-bottom: 1px solid #e6ecf5;
+    }
+
+    #guestOfTheDayModal .gotd-batch-card {
+        border: 1px solid #e6ecf5 !important;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 1px 4px rgba(15, 52, 96, 0.05);
+    }
+
+    #guestOfTheDayModal .gotd-batch-card .card-header {
+        background: #f8fafd !important;
+        border-bottom: 1px solid #e6ecf5 !important;
+        color: #0f3460;
+        font-size: 0.88rem;
+    }
+
+    #guestOfTheDayModal table thead th {
+        background: #f8fafd;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid #e6ecf5;
+    }
+
+    #guestOfTheDayModal table tbody td {
+        font-size: 0.85rem;
+        color: #1e293b;
+        vertical-align: middle;
+    }
+</style>
+
 <div class="modal fade" id="guestOfTheDayModal" tabindex="-1" aria-labelledby="guestOfTheDayModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title fw-bold" id="guestOfTheDayModalLabel">
-                    🧾 Guests of the Day — @DateTime.Today.ToString("MMMM dd, yyyy")
+            <div class="modal-header gotd-header">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0" id="guestOfTheDayModalLabel" style="font-size:1rem;">
+                    <i class="bi bi-calendar2-day"></i>
+                    <span>Guests of the Day — @DateTime.Today.ToString("MMMM dd, yyyy")</span>
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light border-bottom">
-                <span class="fw-semibold text-muted">
+            <div class="gotd-toolbar">
+                <span class="fw-semibold text-muted" style="font-size:0.86rem;">
                     Total Guests: <strong class="text-dark">@Model.TotalCount</strong>
                 </span>
                 <div>
-                    <button class="btn btn-success btn-sm ms-2" onclick="downloadGuestDetailsExcel()">
-                        <i class="fas fa-file-excel"></i> Download Excel
+                    <button type="button" class="btn btn-success btn-sm px-3" style="border-radius:8px;font-weight:600;" onclick="downloadGuestDetailsExcel()">
+                        <i class="fas fa-file-excel me-1"></i> Export Excel
                     </button>
                 </div>
             </div>
 
-            <div class="modal-body bg-white text-black" id="guestDetailsContent">
+            <div class="modal-body bg-white text-black" id="guestDetailsContent" style="padding:1.25rem 1.35rem;">
                 <div class="mb-3">
-                    <input type="text" id="batchSearchInput" class="form-control" placeholder="Search by Batch..." />
+                    <input type="text" id="batchSearchInput" class="form-control" style="border-radius:10px;border:1.5px solid #e2e8f0;background:#f8fafd;" placeholder="Filter by batch code or operator..." />
                 </div>
 
                 @if (Model.Guests != null && Model.Guests.Any())
@@ -52,7 +102,7 @@
                         var primaryGuestVM = batchGroup.First();
                         var companionsVM = batchGroup.Skip(1).ToList();
 
-                        <div class="card border mb-4"
+                        <div class="card gotd-batch-card mb-3"
                              data-batch="@batchGroup.Key"
                              data-operator="@primaryGuestVM.OperatorName">
 

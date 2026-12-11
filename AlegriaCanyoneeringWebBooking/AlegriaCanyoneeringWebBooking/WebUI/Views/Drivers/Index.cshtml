@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Drivers";
 }
 
@@ -304,7 +304,7 @@
                     {
                         data: 'image', orderable: false, searchable: false,
                         render: d => d
-                            ? `<img src="${d}" class="driver-avatar" onerror="this.src='/images/no-photo.png'" />`
+                            ? `<img src="${d}" class="driver-avatar" onerror="this.onerror=null;this.outerHTML='<div class=&quot;driver-avatar-ph&quot;><i class=&quot;bi bi-person-fill&quot;></i></div>'" />`
                             : `<div class="driver-avatar-ph"><i class="bi bi-person-fill"></i></div>`
                     },
                     { data: 'fullName',  orderable: false, searchable: false,

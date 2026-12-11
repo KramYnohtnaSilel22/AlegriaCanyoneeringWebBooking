@@ -207,7 +207,7 @@
                 {
                     data: 'image', orderable: false, searchable: false,
                     render: d => d
-                        ? `<img src="${d}" class="guide-avatar" onerror="this.src='/images/no-photo.png'" />`
+                        ? `<img src="${d}" class="guide-avatar" onerror="this.onerror=null;this.outerHTML='<div class=&quot;guide-avatar-ph&quot;><i class=&quot;bi bi-person-fill&quot;></i></div>'" />`
                         : `<div class="guide-avatar-ph"><i class="bi bi-person-fill"></i></div>`
                 },
                 {

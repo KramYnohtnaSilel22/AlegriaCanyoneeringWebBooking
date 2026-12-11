@@ -3,123 +3,198 @@
 @{
     Layout = null;
 
-    // safe count without relying on LINQ extensions
     int totalTickets = 0;
     if (Model != null)
     {
         foreach (var _ in Model) { totalTickets++; }
     }
+    string batchCode = ViewBag.BatchCode as string ?? "";
 }
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title>Batch Guest Print</title>
-    <link href="/css/Printwristbond.css" rel="stylesheet" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wristband Print@(string.IsNullOrEmpty(batchCode) ? "" : $" · Batch {batchCode}") — Alegria Canyoneering</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="~/css/Printwristbond.css" rel="stylesheet" asp-append-version="true" />
+
     <link rel="icon" type="image/jpeg" href="~/images/alegrialogo2025.jpeg" asp-append-version="true" />
     <link rel="shortcut icon" type="image/jpeg" href="~/images/alegrialogo2025.jpeg" />
     <link rel="apple-touch-icon" href="~/images/alegrialogo2025.jpeg" />
 </head>
 <body>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;">
-        <div><strong>Total Tickets:</strong> @totalTickets</div>
-        <div>
-            <button id="printBtn" onclick="window.print()">🖨️ Print Wristbands</button>
-        </div>
-    </div>
-
-    <div id="ticketsContainer">
-        @foreach (var g in Model ?? Enumerable.Empty<dynamic>())
-        {
-            var batchId = Guid.NewGuid().ToString("N");
-            <div class="ticket">
-                <div class="ticket-left">
-                    <div class="logo-qr-container">
-                        <div class="logo">
-                            <img src="/images/alegrialogo2025.jpeg" alt="Alegria Canyoneering Logo"
-                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-                            <div class="logo-placeholder" style="display: none;"></div>
-                        </div>
-
-                        @if (!string.IsNullOrEmpty(g.QRBase64))
-                        {
-                            <div class="qr">
-                                <img src="@g.QRBase64"
-                                     alt="QR Code"
-                                     onload="markLoaded('@batchId')"
-                                     onerror="markError('@batchId')" />
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="qr-fallback">
-                                @ViewBag.BatchCode
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="ticket-right">
-                    <div class="operator-name">@g.Operators</div>
-                    <div class="guest-info">
-                        <div class="guest-name">@g.FullName</div>
-                        <div class="date-time">
-                            @{
-                                string arrivalText = "N/A";
-                                try
-                                {
-                                    if (g.ArrivalDate != null)
-                                    {
-                                        DateTime? dtNullable = g.ArrivalDate as DateTime?;
-                                        if (dtNullable.HasValue)
-                                        {
-                                            arrivalText = dtNullable.Value.ToLocalTime().ToString("M/d/yyyy h:mm tt");
-                                        }
-                                        else
-                                        {
-                                            var s = Convert.ToString(g.ArrivalDate);
-                                            long unixVal = 0;
-                                            if (!string.IsNullOrEmpty(s) && long.TryParse(s, out unixVal))
-                                                arrivalText = DateTimeOffset.FromUnixTimeSeconds(unixVal).LocalDateTime.ToString("M/d/yyyy h:mm tt");
-                                            else if (!string.IsNullOrEmpty(s))
-                                                arrivalText = s;
-                                        }
-                                    }
-                                }
-                                catch { arrivalText = "N/A"; }
-                            }
-                            @arrivalText
-                        </div>
-                    </div>
+    <!-- Top Print Preview Toolbar (hidden when printing) -->
+    <header class="print-toolbar">
+        <div class="toolbar-left">
+            <div class="toolbar-brand">
+                <img src="~/images/alegrialogo2025.jpeg" alt="Alegria Canyoneering Logo" />
+                <div>
+                    <div class="toolbar-title">Guest Wristband Print Preview</div>
+                    <div class="toolbar-sub">Alegria Canyoneering · Official Batch Pass Strips</div>
                 </div>
             </div>
-        }
-    </div>
+
+            <div class="toolbar-pills">
+                @if (!string.IsNullOrEmpty(batchCode))
+                {
+                    <span class="meta-pill">
+                        <i class="bi bi-layers"></i>
+                        Batch: <strong>@batchCode</strong>
+                    </span>
+                }
+                <span class="meta-pill">
+                    <i class="bi bi-ticket-perforated"></i>
+                    Total Tickets: <strong>@totalTickets</strong>
+                </span>
+            </div>
+        </div>
+
+        <div class="toolbar-actions">
+            <button type="button" class="btn-tb-close" onclick="window.close(); history.back();">
+                <i class="bi bi-arrow-left"></i> Back
+            </button>
+            <button type="button" id="printBtn" onclick="window.print()">
+                <i class="bi bi-printer-fill"></i> Print Wristbands
+            </button>
+        </div>
+    </header>
+
+    <!-- Print Sheet Preview Stage -->
+    <main class="preview-stage">
+        <div class="preview-sheet">
+            <div class="preview-sheet-caption">
+                <span><i class="bi bi-scissors"></i> Dashed borders indicate wristband cut guides (260mm &times; 40mm each)</span>
+                <span>Enable <strong>Background graphics</strong> in print dialog for full color band</span>
+            </div>
+
+            <div id="ticketsContainer">
+                @{
+                    int ticketIdx = 0;
+                }
+                @foreach (var g in Model ?? Enumerable.Empty<dynamic>())
+                {
+                    ticketIdx++;
+                    var batchId = Guid.NewGuid().ToString("N");
+                    string arrivalText = "N/A";
+                    try
+                    {
+                        if (g.ArrivalDate != null)
+                        {
+                            DateTime? dtNullable = g.ArrivalDate as DateTime?;
+                            if (dtNullable.HasValue)
+                            {
+                                arrivalText = dtNullable.Value.ToLocalTime().ToString("MMM dd, yyyy · h:mm tt");
+                            }
+                            else
+                            {
+                                var s = Convert.ToString(g.ArrivalDate);
+                                long unixVal = 0;
+                                if (!string.IsNullOrEmpty(s) && long.TryParse(s, out unixVal))
+                                    arrivalText = DateTimeOffset.FromUnixTimeSeconds(unixVal).LocalDateTime.ToString("MMM dd, yyyy · h:mm tt");
+                                else if (!string.IsNullOrEmpty(s))
+                                    arrivalText = s;
+                            }
+                        }
+                    }
+                    catch { arrivalText = "N/A"; }
+
+                    string wristbandCode = "";
+                    try { wristbandCode = Convert.ToString(g.WristbandCode) ?? ""; } catch { wristbandCode = ""; }
+
+                    <div class="ticket">
+                        <div class="ticket-left">
+                            <div class="logo-qr-container">
+                                <div class="logo">
+                                    <img src="/images/alegrialogo2025.jpeg" alt="Alegria Canyoneering Logo"
+                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                                    <div class="logo-placeholder" style="display: none;">ALEGRIA</div>
+                                </div>
+
+                                @if (!string.IsNullOrEmpty(g.QRBase64))
+                                {
+                                    <div class="qr">
+                                        <img src="@g.QRBase64"
+                                             alt="Guest QR Code"
+                                             onload="markLoaded('@batchId')"
+                                             onerror="markError('@batchId')" />
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="qr-fallback">
+                                        @batchCode
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="ticket-right">
+                            <div class="ticket-main-info">
+                                <div class="ticket-brand-kicker">Alegria Canyoneering · Official Guest Pass</div>
+                                <div class="operator-name">@g.Operators</div>
+                                <div class="guest-info">
+                                    <div class="guest-name">@g.FullName</div>
+                                    <div class="ticket-meta-row">
+                                        <span class="date-time">
+                                            <i class="bi bi-calendar3"></i>
+                                            @arrivalText
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(wristbandCode))
+                                        {
+                                            <span>
+                                                <i class="bi bi-upc-scan"></i>
+                                                @wristbandCode
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ticket-side-tag">
+                                <div class="side-tag-label">Batch No.</div>
+                                <div class="side-tag-batch">@(string.IsNullOrEmpty(batchCode) ? "—" : batchCode)</div>
+                                <span class="side-tag-pass">Guest @ticketIdx of @totalTickets</span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </main>
 
     <script>
-            window.onload = function () {
-                window.print();
-            };
-            let totalImages = 0;
-            let loadedImages = 0;
-            let erroredImages = 0;
+        let totalImages = 0;
+        let loadedImages = 0;
+        let erroredImages = 0;
 
-            window.addEventListener("DOMContentLoaded", () => {
-                totalImages = document.querySelectorAll(".qr img").length;
-                console.log(`🧾 Total tickets: ${document.querySelectorAll('.ticket').length}`);
-            });
+        window.addEventListener("DOMContentLoaded", () => {
+            totalImages = document.querySelectorAll(".qr img").length;
+        });
 
-            function markLoaded(id) {
-                loadedImages++;
-                console.log(`✅ QR loaded (${loadedImages}/${totalImages})`);
+        window.addEventListener("load", () => {
+            const triggerPrint = () => setTimeout(() => window.print(), 200);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(triggerPrint);
+            } else {
+                triggerPrint();
             }
+        });
 
-            function markError(id) {
-                erroredImages++;
-                console.warn(`❌ QR failed to load (${erroredImages}/${totalImages})`);
-            }
+        function markLoaded(id) {
+            loadedImages++;
+        }
+
+        function markError(id) {
+            erroredImages++;
+            console.warn(`QR failed to load for ticket ${id}`);
+        }
     </script>
 
 </body>

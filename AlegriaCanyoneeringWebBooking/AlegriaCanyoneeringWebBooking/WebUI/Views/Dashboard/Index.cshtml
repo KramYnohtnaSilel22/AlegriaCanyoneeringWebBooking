@@ -1,322 +1,209 @@
-﻿@{
-    ViewData["Title"] = "Dashboard - Alegria Canyoneering";
+@{
+    ViewData["Title"] = "Dashboard";
+    var fullName = User.FindFirst("FullName")?.Value;
+    if (string.IsNullOrWhiteSpace(fullName))
+        fullName = User.Identity?.Name ?? "User";
+    var firstName = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? fullName;
+
+    bool isSuperAdmin = User.IsInRole("Super Admin");
+    bool isAdmin = User.IsInRole("Admin");
+    bool isOperator = User.IsInRole("Operator");
+    bool isStaff = User.IsInRole("Staff");
+    bool canCreateBooking = isSuperAdmin || isOperator;
+    bool canReserve = isSuperAdmin || isAdmin || isOperator;
+    bool canCheckIn = isSuperAdmin || isAdmin;
 }
 
-<style>
-    @@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+@section Styles {
+    <link href="~/css/Dashboard.css" rel="stylesheet" asp-append-version="true" />
+}
 
-    .dashboard-wrap {
-        font-family: 'Outfit', sans-serif;
-        padding: 0;
-    }
+<div class="dash-wrap">
 
-    /* ── Page Header ──────────────────────────────────────── */
-    .dash-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 1.75rem;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-    }
-
-        .dash-header h2 {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #0f3460;
-            margin: 0;
-        }
-
-        .dash-header .date-badge {
-            font-size: 0.8rem;
-            color: #64748b;
-            background: #f1f5f9;
-            padding: 0.35rem 0.85rem;
-            border-radius: 20px;
-            border: 1px solid #e2e8f0;
-        }
-
-    /* ── Stat Cards ───────────────────────────────────────── */
-    .stat-card {
-        background: #ffffff;
-        border-radius: 16px;
-        padding: 1.4rem 1.5rem;
-        box-shadow: 0 2px 16px rgba(15,52,96,0.07);
-        border: 1px solid #e8edf5;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        transition: transform 0.25s ease, box-shadow 0.25s ease;
-        animation: slideUp 0.4s ease both;
-    }
-
-        .stat-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 24px rgba(15,52,96,0.12);
-        }
-
-    .stat-text h6 {
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #94a3b8;
-        margin: 0 0 0.35rem;
-    }
-
-    .stat-text h2 {
-        font-size: 2.25rem;
-        font-weight: 800;
-        margin: 0;
-        line-height: 1;
-    }
-
-    .stat-text .stat-sub {
-        font-size: 0.78rem;
-        color: #94a3b8;
-        margin-top: 0.3rem;
-    }
-
-    .stat-icon {
-        width: 52px;
-        height: 52px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.3rem;
-        flex-shrink: 0;
-    }
-
-    /* ── Chart Cards ──────────────────────────────────────── */
-    .chart-card {
-        background: #ffffff;
-        border-radius: 16px;
-        box-shadow: 0 2px 16px rgba(15,52,96,0.07);
-        border: 1px solid #e8edf5;
-        overflow: hidden;
-        animation: slideUp 0.5s ease both;
-    }
-
-    .chart-card-header {
-        padding: 1.1rem 1.4rem 0.75rem;
-        border-bottom: 1px solid #f1f5f9;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-        .chart-card-header h5 {
-            font-size: 0.95rem;
-            font-weight: 700;
-            color: #0f3460;
-            margin: 0;
-        }
-
-    .chart-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        display: inline-block;
-        margin-right: 0.4rem;
-    }
-
-    .chart-card-body {
-        padding: 1.25rem 1.4rem 1.4rem;
-    }
-
-    /* ── Responsive chart container ──────────────────────── */
-    .chart-wrap {
-        position: relative;
-        width: 100%;
-        height: 260px;
-    }
-
-    @@media (max-width: 768px) {
-        .chart-wrap {
-            height: 200px;
-        }
-
-        .stat-card {
-            padding: 1rem 1.1rem;
-        }
-
-        .stat-text h2 {
-            font-size: 1.75rem;
-        }
-
-        .stat-icon {
-            width: 42px;
-            height: 42px;
-            font-size: 1.1rem;
-        }
-
-        .dash-header h2 {
-            font-size: 1.2rem;
-        }
-
-        .row.g-4 {
-            --bs-gutter-y: 0.75rem;
-        }
-    }
-
-    @@media (max-width: 480px) {
-        .chart-wrap {
-            height: 180px;
-        }
-
-        .stat-text h2 {
-            font-size: 1.5rem;
-        }
-
-        .chart-card-body {
-            padding: 0.75rem;
-        }
-    }
-
-    /* ── Skeleton ─────────────────────────────────────────── */
-    .skeleton {
-        background: linear-gradient(90deg, #f1f5f9 25%, #e8edf5 50%, #f1f5f9 75%);
-        background-size: 400% 100%;
-        animation: shimmer 1.5s ease infinite;
-        border-radius: 12px;
-    }
-
-    @@keyframes shimmer {
-        0% {
-            background-position: 100% 0;
-        }
-
-        100% {
-            background-position: -100% 0;
-        }
-    }
-
-    .skeleton-stat {
-        height: 88px;
-    }
-
-    .skeleton-chart {
-        height: 300px;
-    }
-
-    /* ── Animations ───────────────────────────────────────── */
-    @@keyframes slideUp {
-        from {
-            opacity: 0;
-            transform: translateY(16px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    #dashboardContent {
-        opacity: 0;
-        transition: opacity 0.5s ease;
-    }
-
-        #dashboardContent.visible {
-            opacity: 1;
-        }
-</style>
-
-<div class="dashboard-wrap">
-
-    <!-- ── Skeleton ──────────────────────────────────────── -->
-    <div id="skeletonLoader">
-        <!-- Header skeleton -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div class="skeleton" style="width:200px;height:32px;"></div>
-            <div class="skeleton" style="width:140px;height:28px;border-radius:20px;"></div>
+    <!-- ── Structural Skeleton Loader ────────────────────── -->
+    <div id="skeletonLoader" aria-busy="true" aria-label="Loading dashboard">
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+            <div>
+                <div class="skeleton mb-2" style="width:120px;height:14px;border-radius:6px;"></div>
+                <div class="skeleton" style="width:280px;height:30px;border-radius:8px;"></div>
+            </div>
+            <div class="d-flex gap-2">
+                <div class="skeleton" style="width:96px;height:38px;border-radius:10px;"></div>
+            </div>
         </div>
         <div class="row g-3 mb-4">
-            <div class="col-md-4"><div class="skeleton skeleton-stat"></div></div>
-            <div class="col-md-4"><div class="skeleton skeleton-stat"></div></div>
-            <div class="col-md-4"><div class="skeleton skeleton-stat"></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="skeleton skeleton-kpi"></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="skeleton skeleton-kpi"></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="skeleton skeleton-kpi"></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="skeleton skeleton-kpi"></div></div>
         </div>
-        <div class="row g-4">
-            <div class="col-lg-6"><div class="skeleton skeleton-chart"></div></div>
-            <div class="col-lg-6"><div class="skeleton skeleton-chart"></div></div>
+        <div class="row g-3">
+            <div class="col-lg-8"><div class="skeleton skeleton-panel-lg"></div></div>
+            <div class="col-lg-4"><div class="skeleton skeleton-panel-lg"></div></div>
         </div>
     </div>
 
-    <!-- ── Real Dashboard ────────────────────────────────── -->
+    <!-- ── Error Recovery State ──────────────────────────── -->
+    <div id="dashboardError" class="dash-error-box" style="display:none;" role="alert">
+        <div class="d-flex align-items-center gap-3">
+            <i class="bi bi-exclamation-octagon-fill text-danger fs-4"></i>
+            <div>
+                <div class="fw-bold text-dark" style="font-size:0.95rem;">Unable to load dashboard metrics</div>
+                <div class="text-muted" style="font-size:0.83rem;" id="dashboardErrorText">
+                    Please verify the database connection and try again.
+                </div>
+            </div>
+        </div>
+        <button type="button" class="btn-dash-primary" onclick="loadDashboardData(true)">
+            <i class="bi bi-arrow-clockwise"></i> Retry
+        </button>
+    </div>
+
+    <!-- ── Live Dashboard Content ────────────────────────── -->
     <div id="dashboardContent" style="display:none;">
 
-        <!-- Page Header -->
+        <!-- Command Header -->
         <div class="dash-header">
-            <h2><i class="bi bi-speedometer2 me-2" style="color:#1a6ef5;"></i>Dashboard Overview</h2>
-            <span class="date-badge">
-                <i class="bi bi-calendar3 me-1"></i>
-                <span id="liveDateBadge"></span>
-            </span>
+            <div>
+                <div class="dash-greeting-kicker">Operations Overview</div>
+                <h1><span id="greetingPrefix">Welcome back</span>, @firstName</h1>
+                <div class="dash-subtitle">
+                    <span>Real-time confirmed arrivals, reservations, and guest trends</span>
+                    <span class="dash-updated-pill">
+                        <i class="bi bi-clock"></i>
+                        <span id="liveUpdatedAt">—</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="dash-header-actions">
+                <button type="button" class="btn-dash-secondary" id="btnRefreshDash" onclick="loadDashboardData(true)">
+                    <i class="bi bi-arrow-clockwise" id="refreshIcon"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
         </div>
 
-        <!-- Stat Cards -->
+        <!-- ── Row 1: 4 Executive KPI Cards ──────────────── -->
         <div class="row g-3 mb-4">
 
-            <!-- Guests Today -->
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="stat-text">
-                        <h6>Guests Today</h6>
-                        <h2 style="color:#1a6ef5;" data-stat="today">0</h2>
-                        <div class="stat-sub">as of today</div>
+            <!-- KPI 1: Guests Today -->
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-card--accent">
+                    <div class="kpi-top">
+                        <h2 class="kpi-label">Guests Today</h2>
+                        <span class="kpi-icon kpi-icon--blue" aria-hidden="true">
+                            <i class="bi bi-people-fill"></i>
+                        </span>
                     </div>
-                    <div class="stat-icon" style="background:rgba(26,110,245,0.08);">
-                        <i class="fas fa-users" style="color:#1a6ef5;"></i>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Guests This Month -->
-            <div class="col-md-4">
-                <div class="stat-card" style="animation-delay:0.1s;">
-                    <div class="stat-text">
-                        <h6>Guests This Month</h6>
-                        <h2 style="color:#16a34a;" data-stat="month">0</h2>
-                        <div class="stat-sub">current month total</div>
-                    </div>
-                    <div class="stat-icon" style="background:rgba(22,163,74,0.08);">
-                        <i class="fas fa-calendar-alt" style="color:#16a34a;"></i>
+                    <div class="kpi-value" data-stat="today">0</div>
+                    <div class="kpi-meta">
+                        <span id="todayBatchesLabel">0 batches today</span>
+                        <span class="kpi-delta kpi-delta--neutral" id="todayDeltaBadge">—</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Previous Month -->
-            <div class="col-md-4">
-                <div class="stat-card" style="animation-delay:0.2s;">
-                    <div class="stat-text">
-                        <h6>Previous Month</h6>
-                        <h2 style="color:#f0a500;" data-stat="prevMonth">0</h2>
-                        <div class="stat-sub">last month total</div>
+            <!-- KPI 2: Confirmed This Month -->
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-card--emerald">
+                    <div class="kpi-top">
+                        <h2 class="kpi-label">Confirmed This Month</h2>
+                        <span class="kpi-icon kpi-icon--emerald" aria-hidden="true">
+                            <i class="bi bi-calendar2-check-fill"></i>
+                        </span>
                     </div>
-                    <div class="stat-icon" style="background:rgba(240,165,0,0.08);">
-                        <i class="fas fa-chart-line" style="color:#f0a500;"></i>
+                    <div class="kpi-value" data-stat="month">0</div>
+                    <div class="kpi-meta">
+                        <span id="prevMonthRefLabel">Prev month: 0</span>
+                        <span class="kpi-delta kpi-delta--neutral" id="monthDeltaBadge">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI 3: Reserved Pipeline -->
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-card--amber">
+                    <div class="kpi-top">
+                        <h2 class="kpi-label">Reserved Pipeline</h2>
+                        <span class="kpi-icon kpi-icon--amber" aria-hidden="true">
+                            <i class="bi bi-journal-bookmark-fill"></i>
+                        </span>
+                    </div>
+                    <div class="kpi-value" data-stat="reserved">0</div>
+                    <div class="kpi-meta">
+                        <span id="reservedBatchesLabel">0 pending batches</span>
+                        @if (canReserve)
+                        {
+                            <a class="kpi-link" asp-controller="Reserve" asp-action="ReserveBooking">
+                                Review <i class="bi bi-arrow-right-short"></i>
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI 4: Year-to-Date Confirmed -->
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-card--navy">
+                    <div class="kpi-top">
+                        <h2 class="kpi-label">Year-to-Date (<span id="kpiCurrentYear">—</span>)</h2>
+                        <span class="kpi-icon" aria-hidden="true">
+                            <i class="bi bi-graph-up-arrow"></i>
+                        </span>
+                    </div>
+                    <div class="kpi-value" data-stat="ytd">0</div>
+                    <div class="kpi-meta">
+                        <span id="prevYearRefLabel">Last year: 0</span>
+                        <span class="kpi-delta kpi-delta--neutral" id="ytdAvgLabel">Avg 0/mo</span>
                     </div>
                 </div>
             </div>
 
         </div>
 
-        <!-- Charts -->
-        <div class="row g-4">
+        <!-- ── Row 2: Monthly Trend (8) + Quick Operations (4) ── -->
+        <div class="row g-3">
 
-            <!-- Monthly Trend -->
-            <div class="col-lg-6">
-                <div class="chart-card">
-                    <div class="chart-card-header">
-                        <h5>
-                            <span class="chart-dot" style="background:#1a6ef5;"></span>
-                            Monthly Guest Trend
-                        </h5>
-                        <small style="color:#94a3b8;font-size:0.75rem;">Current Year</small>
+            <!-- Monthly Guest Trend -->
+            <div class="col-lg-8">
+                <div class="dash-panel">
+                    <div class="dash-panel-header">
+                        <div>
+                            <h3 class="dash-panel-title">
+                                <i class="bi bi-activity text-primary"></i>
+                                Monthly Guest Trend
+                            </h3>
+                            <div class="dash-panel-sub">
+                                Comparing <span id="monthlyYearLabel">—</span> confirmed arrivals against <span id="monthlyPrevYearLabel">—</span>
+                            </div>
+                        </div>
+                        <div class="chart-toggle-group" role="group" aria-label="Chart type">
+                            <button type="button" class="chart-toggle-btn active" id="btnChartLine" onclick="setMonthlyChartType('line')">Line</button>
+                            <button type="button" class="chart-toggle-btn" id="btnChartBar" onclick="setMonthlyChartType('bar')">Bar</button>
+                        </div>
                     </div>
-                    <div class="chart-card-body">
+
+                    <div class="dash-panel-body">
+                        <div class="chart-summary-strip">
+                            <div class="chart-summary-item">
+                                <div class="cs-label">This Month</div>
+                                <div class="cs-val" id="csThisMonth">0</div>
+                            </div>
+                            <div class="chart-summary-item">
+                                <div class="cs-label">Prev Month</div>
+                                <div class="cs-val" id="csPrevMonth">0</div>
+                            </div>
+                            <div class="chart-summary-item">
+                                <div class="cs-label">Monthly Avg</div>
+                                <div class="cs-val" id="csMonthlyAvg">0</div>
+                            </div>
+                            <div class="chart-summary-item">
+                                <div class="cs-label">Peak Month</div>
+                                <div class="cs-val" id="csPeakMonth">—</div>
+                            </div>
+                        </div>
+
                         <div class="chart-wrap">
                             <canvas id="monthlyGuestTrendChart"></canvas>
                         </div>
@@ -324,241 +211,424 @@
                 </div>
             </div>
 
-            <!-- Yearly Trend -->
-            <div class="col-lg-6">
-                <div class="chart-card" style="animation-delay:0.1s;">
-                    <div class="chart-card-header">
-                        <h5>
-                            <span class="chart-dot" style="background:#16a34a;"></span>
-                            Yearly Guest Trend
-                        </h5>
-                        <small style="color:#94a3b8;font-size:0.75rem;">2018 — Present</small>
+            <!-- Quick Operations & Snapshot -->
+            <div class="col-lg-4">
+                <div class="dash-panel">
+                    <div class="dash-panel-header">
+                        <div>
+                            <h3 class="dash-panel-title">
+                                <i class="bi bi-lightning-charge-fill" style="color:var(--brand-amber);"></i>
+                                Quick Operations
+                            </h3>
+                            <div class="dash-panel-sub">Direct access to daily booking workflows</div>
+                        </div>
                     </div>
-                    <div class="chart-card-body">
-                        <div class="chart-wrap">
-                            <canvas id="yearlyGuestTrendChart"></canvas>
+
+                    <div class="dash-panel-body">
+                        <div class="quick-ops-list">
+                            @if (canCreateBooking)
+                            {
+                                <a class="quick-op-item" asp-controller="Guest" asp-action="NewBooking">
+                                    <span class="quick-op-icon"><i class="bi bi-calendar-plus"></i></span>
+                                    <div class="quick-op-text">
+                                        <div class="quick-op-title">Create New Booking</div>
+                                        <div class="quick-op-desc">Register a new guest batch and arrival schedule</div>
+                                    </div>
+                                    <i class="bi bi-chevron-right quick-op-arrow"></i>
+                                </a>
+                            }
+
+                            @if (canReserve)
+                            {
+                                <a class="quick-op-item" asp-controller="Reserve" asp-action="ReserveBooking">
+                                    <span class="quick-op-icon"><i class="bi bi-journal-check"></i></span>
+                                    <div class="quick-op-text">
+                                        <div class="quick-op-title">Reserve Bookings</div>
+                                        <div class="quick-op-desc">Confirm pending reservations or scan batch QR</div>
+                                    </div>
+                                    <i class="bi bi-chevron-right quick-op-arrow"></i>
+                                </a>
+                            }
+
+                            <a class="quick-op-item" asp-controller="Reserve" asp-action="BookedGuest">
+                                <span class="quick-op-icon"><i class="bi bi-clipboard2-check"></i></span>
+                                <div class="quick-op-text">
+                                    <div class="quick-op-title">Booked Guests</div>
+                                    <div class="quick-op-desc">Assign guides, drivers, and print batch manifests</div>
+                                </div>
+                                <i class="bi bi-chevron-right quick-op-arrow"></i>
+                            </a>
+
+                            @if (canCheckIn)
+                            {
+                                <a class="quick-op-item" asp-controller="Reserve" asp-action="ScanGuestInfo">
+                                    <span class="quick-op-icon"><i class="bi bi-qr-code-scan"></i></span>
+                                    <div class="quick-op-text">
+                                        <div class="quick-op-title">Guest Check-In Scanner</div>
+                                        <div class="quick-op-desc">Verify wristbands and confirm on-site arrivals</div>
+                                    </div>
+                                    <i class="bi bi-chevron-right quick-op-arrow"></i>
+                                </a>
+
+                                <a class="quick-op-item" asp-controller="Reports" asp-action="Guest">
+                                    <span class="quick-op-icon"><i class="bi bi-file-earmark-bar-graph"></i></span>
+                                    <div class="quick-op-text">
+                                        <div class="quick-op-title">Tourism Guest Reports</div>
+                                        <div class="quick-op-desc">Export attendance, nationality, and operator logs</div>
+                                    </div>
+                                    <i class="bi bi-chevron-right quick-op-arrow"></i>
+                                </a>
+                            }
+                            else if (canReserve)
+                            {
+                                <a class="quick-op-item" asp-controller="Guest" asp-action="SaveGuest">
+                                    <span class="quick-op-icon"><i class="bi bi-person-plus"></i></span>
+                                    <div class="quick-op-text">
+                                        <div class="quick-op-title">Saved Guest Drafts</div>
+                                        <div class="quick-op-desc">Continue preparing anticipated guest batches</div>
+                                    </div>
+                                    <i class="bi bi-chevron-right quick-op-arrow"></i>
+                                </a>
+                            }
+                        </div>
+
+                        <div class="ops-snapshot">
+                            <div class="ops-snap-box">
+                                <div class="ops-snap-num" id="snapSaved">0</div>
+                                <div class="ops-snap-lbl">Saved Drafts</div>
+                            </div>
+                            <div class="ops-snap-box">
+                                <div class="ops-snap-num" id="snapDrivers">0</div>
+                                <div class="ops-snap-lbl">Drivers</div>
+                            </div>
+                            <div class="ops-snap-box">
+                                <div class="ops-snap-num" id="snapGuides">0</div>
+                                <div class="ops-snap-lbl">Guides</div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
         </div>
+
     </div>
 </div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        let monthlyChart, yearlyChart;
+        let monthlyChart = null;
+        let cachedDashboardData = null;
+        let currentMonthlyChartType = 'line';
 
-        // ── Load dashboard data via AJAX ──────────────────────────────
-        async function loadDashboardData() {
-            try {
-                // Try this URL first
-                let response = await fetch('/Dashboard/GetDashboardData');
-                
-                // If that fails, the controller might be in SuperAdmin folder
-                if (!response.ok) {
-                    console.log('Trying alternate URL...');
-                    response = await fetch('/SuperAdmin/Dashboard/GetDashboardData');
-                }
-                
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                
-                const data = await response.json();
-                renderDashboard(data);
-            } catch (error) {
-                console.error('Dashboard error:', error);
-                showToast('Failed to load dashboard data', 'error');
-                document.getElementById('skeletonLoader').style.display = 'none';
+        const numFmt = new Intl.NumberFormat('en-US');
+
+        function setTimeGreeting() {
+            const hr = new Date().getHours();
+            const prefix = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
+            const el = document.getElementById('greetingPrefix');
+            if (el) el.textContent = prefix;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatDeltaBadge(el, current, previous, suffix) {
+            if (!el) return;
+            el.classList.remove('kpi-delta--up', 'kpi-delta--down', 'kpi-delta--neutral');
+
+            if (previous === 0 && current === 0) {
+                el.classList.add('kpi-delta--neutral');
+                el.textContent = 'No change';
+                return;
+            }
+            if (previous === 0) {
+                el.classList.add('kpi-delta--up');
+                el.textContent = `+${numFmt.format(current)} ${suffix}`;
+                return;
+            }
+
+            const diff = current - previous;
+            const pct = ((diff / previous) * 100).toFixed(1);
+            if (diff > 0) {
+                el.classList.add('kpi-delta--up');
+                el.innerHTML = `<i class="bi bi-arrow-up-right"></i> +${pct}%`;
+            } else if (diff < 0) {
+                el.classList.add('kpi-delta--down');
+                el.innerHTML = `<i class="bi bi-arrow-down-right"></i> ${pct}%`;
+            } else {
+                el.classList.add('kpi-delta--neutral');
+                el.textContent = '0.0%';
             }
         }
 
-        // ── Render dashboard with fetched data ─────────────────────────
-        function renderDashboard(data) {
+        const DASH_CACHE_KEY = 'alegria_dash_snapshot_v1';
+        const DASH_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 min stale-while-revalidate
+
+        function readClientCache() {
             try {
-                // ── Update stat cards with null checking ─────────────────
-                const todayEl = document.querySelector('[data-stat="today"]');
-                const monthEl = document.querySelector('[data-stat="month"]');
-                const prevMonthEl = document.querySelector('[data-stat="prevMonth"]');
-                
-                if (!todayEl || !monthEl || !prevMonthEl) {
-                    console.error('Stat elements not found in DOM');
-                    return;
+                const raw = sessionStorage.getItem(DASH_CACHE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.data || (Date.now() - parsed.savedAt) > DASH_CACHE_MAX_AGE_MS) {
+                    return null;
                 }
-                
-                todayEl.textContent = data.guestsToday;
-                monthEl.textContent = data.guestsThisMonth;
-                prevMonthEl.textContent = data.guestsPrevMonth;
+                return parsed.data;
+            } catch {
+                return null;
+            }
+        }
 
-                // ── Chart defaults ───────────────────────────────────────
-                Chart.defaults.font.family = "'Outfit', 'Segoe UI', sans-serif";
-                Chart.defaults.font.size = 12;
-                Chart.defaults.color = '#94a3b8';
+        function writeClientCache(data) {
+            try {
+                sessionStorage.setItem(DASH_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data }));
+            } catch { /* ignore quota errors */ }
+        }
 
-                const gridColor = 'rgba(226,232,240,0.7)';
+        async function loadDashboardData(isManualRefresh = false) {
+            const refreshBtn = document.getElementById('btnRefreshDash');
+            const refreshIcon = document.getElementById('refreshIcon');
+            const errorBox = document.getElementById('dashboardError');
+            const skeleton = document.getElementById('skeletonLoader');
 
-                const sharedOptions = {
+            if (errorBox) errorBox.style.display = 'none';
+
+            // Instant paint from client cache while revalidating in background
+            let paintedFromClientCache = false;
+            if (!isManualRefresh && !cachedDashboardData) {
+                const instant = readClientCache();
+                if (instant) {
+                    cachedDashboardData = instant;
+                    renderDashboard(instant);
+                    paintedFromClientCache = true;
+                }
+            }
+
+            if (isManualRefresh && refreshBtn) {
+                refreshBtn.disabled = true;
+                if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            }
+
+            try {
+                const url = isManualRefresh
+                    ? '/Dashboard/GetDashboardData?refresh=true'
+                    : '/Dashboard/GetDashboardData';
+
+                let response = await fetch(url, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
+
+                const data = await response.json();
+                cachedDashboardData = data;
+                writeClientCache(data);
+                renderDashboard(data);
+            } catch (error) {
+                console.error('Dashboard fetch error:', error);
+                if (!paintedFromClientCache) {
+                    if (skeleton) skeleton.style.display = 'none';
+                    if (errorBox) {
+                        const errTxt = document.getElementById('dashboardErrorText');
+                        if (errTxt) errTxt.textContent = error.message || 'Unable to connect to the server.';
+                        errorBox.style.display = 'flex';
+                    }
+                }
+            } finally {
+                if (refreshBtn) refreshBtn.disabled = false;
+                if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            }
+        }
+
+        function setMonthlyChartType(type) {
+            if (currentMonthlyChartType === type) return;
+            currentMonthlyChartType = type;
+            document.getElementById('btnChartLine').classList.toggle('active', type === 'line');
+            document.getElementById('btnChartBar').classList.toggle('active', type === 'bar');
+            if (cachedDashboardData) renderMonthlyChart(cachedDashboardData);
+        }
+
+        function renderMonthlyChart(data) {
+            const ctxM = document.getElementById('monthlyGuestTrendChart');
+            if (!ctxM) return;
+
+            if (monthlyChart) monthlyChart.destroy();
+
+            const ctx2d = ctxM.getContext('2d');
+            const gradM = ctx2d.createLinearGradient(0, 0, 0, 270);
+            gradM.addColorStop(0, 'rgba(26, 110, 245, 0.22)');
+            gradM.addColorStop(1, 'rgba(26, 110, 245, 0.01)');
+
+            const isBar = currentMonthlyChartType === 'bar';
+
+            monthlyChart = new Chart(ctxM, {
+                type: isBar ? 'bar' : 'line',
+                data: {
+                    labels: data.monthLabels || [],
+                    datasets: [
+                        {
+                            label: `${data.currentYear} Confirmed`,
+                            data: data.monthlyGuestCounts || [],
+                            borderColor: '#1a6ef5',
+                            backgroundColor: isBar ? '#1a6ef5' : gradM,
+                            borderRadius: isBar ? 6 : 0,
+                            maxBarThickness: 28,
+                            fill: !isBar,
+                            tension: 0.35,
+                            pointBackgroundColor: '#1a6ef5',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 2,
+                            pointRadius: isBar ? 0 : 4,
+                            pointHoverRadius: 6,
+                            borderWidth: isBar ? 0 : 2.5
+                        },
+                        {
+                            label: `${data.prevYear} Confirmed`,
+                            data: data.prevYearMonthlyGuestCounts || [],
+                            borderColor: '#94a3b8',
+                            backgroundColor: isBar ? 'rgba(148, 163, 184, 0.35)' : 'transparent',
+                            borderRadius: isBar ? 6 : 0,
+                            maxBarThickness: 28,
+                            borderDash: isBar ? [] : [5, 4],
+                            fill: false,
+                            tension: 0.35,
+                            pointRadius: isBar ? 0 : 3,
+                            pointHoverRadius: 5,
+                            pointBackgroundColor: '#94a3b8',
+                            borderWidth: isBar ? 0 : 1.8
+                        }
+                    ]
+                },
+                options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
                     plugins: {
                         legend: {
                             position: 'top',
-                            labels: { usePointStyle: true, pointStyle: 'circle', padding: 16 }
+                            align: 'end',
+                            labels: {
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                boxWidth: 8,
+                                padding: 14,
+                                color: '#475569',
+                                font: { family: "'Outfit', sans-serif", size: 12, weight: '500' }
+                            }
                         },
                         tooltip: {
                             backgroundColor: '#0f3460',
                             titleColor: '#ffffff',
-                            bodyColor: 'rgba(255,255,255,0.85)',
+                            bodyColor: 'rgba(255,255,255,0.9)',
                             padding: 12,
-                            cornerRadius: 8,
+                            cornerRadius: 10,
+                            displayColors: true,
                             callbacks: {
-                                label: ctx => ` ${ctx.parsed.y} guests`
+                                label: ctx => ` ${ctx.dataset.label}: ${numFmt.format(ctx.parsed.y)} guests`
                             }
                         }
                     },
                     scales: {
                         x: {
-                            grid: { color: gridColor, drawBorder: false },
-                            ticks: { color: '#94a3b8' }
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { color: '#64748b', font: { size: 11.5 } }
                         },
                         y: {
-                            grid: { color: gridColor, drawBorder: false },
+                            beginAtZero: true,
+                            grid: { color: 'rgba(226, 232, 240, 0.7)' },
+                            border: { display: false },
                             ticks: {
-                                color: '#94a3b8',
-                                callback: v => Number.isInteger(v) ? v : null
-                            },
-                            beginAtZero: true
+                                color: '#64748b',
+                                font: { size: 11.5 },
+                                callback: v => Number.isInteger(v) ? numFmt.format(v) : null
+                            }
                         }
                     }
-                };
-
-                // ── Monthly Chart ────────────────────────────────────────
-                const ctxM = document.getElementById('monthlyGuestTrendChart');
-                if (ctxM) {
-                    const gradM = ctxM.getContext('2d').createLinearGradient(0, 0, 0, 300);
-                    gradM.addColorStop(0, 'rgba(26,110,245,0.25)');
-                    gradM.addColorStop(1, 'rgba(26,110,245,0.01)');
-
-                    if (monthlyChart) monthlyChart.destroy();
-                    monthlyChart = new Chart(ctxM, {
-                        type: 'line',
-                        data: {
-                            labels: data.monthLabels,
-                            datasets: [{
-                                label: 'Monthly Guests',
-                                data: data.monthlyGuestCounts,
-                                borderColor: '#1a6ef5',
-                                backgroundColor: gradM,
-                                fill: true,
-                                tension: 0.4,
-                                pointBackgroundColor: '#1a6ef5',
-                                pointBorderColor: '#fff',
-                                pointBorderWidth: 2,
-                                pointRadius: 5,
-                                pointHoverRadius: 7,
-                                borderWidth: 2.5
-                            }]
-                        },
-                        options: sharedOptions
-                    });
                 }
+            });
+        }
 
-                // ── Yearly Chart ─────────────────────────────────────────
-                const ctxY = document.getElementById('yearlyGuestTrendChart');
-                if (ctxY) {
-                    const gradY = ctxY.getContext('2d').createLinearGradient(0, 0, 0, 300);
-                    gradY.addColorStop(0, 'rgba(22,163,74,0.25)');
-                    gradY.addColorStop(1, 'rgba(22,163,74,0.01)');
+        function renderDashboard(data) {
+            Chart.defaults.font.family = "'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+            Chart.defaults.color = '#64748b';
 
-                    if (yearlyChart) yearlyChart.destroy();
-                    yearlyChart = new Chart(ctxY, {
-                        type: 'line',
-                        data: {
-                            labels: data.yearLabels,
-                            datasets: [{
-                                label: 'Yearly Guests',
-                                data: data.yearlyGuestCounts,
-                                borderColor: '#16a34a',
-                                backgroundColor: gradY,
-                                fill: true,
-                                tension: 0.4,
-                                pointBackgroundColor: '#16a34a',
-                                pointBorderColor: '#fff',
-                                pointBorderWidth: 2,
-                                pointRadius: 5,
-                                pointHoverRadius: 7,
-                                borderWidth: 2.5
-                            }]
-                        },
-                        options: sharedOptions
-                    });
-                }
+            // Header timestamp
+            const updatedEl = document.getElementById('liveUpdatedAt');
+            if (updatedEl) updatedEl.textContent = data.updatedAt || 'Live';
 
-                // ── Show dashboard ───────────────────────────────────────
-                setTimeout(() => {
-                    document.getElementById('skeletonLoader').style.display = 'none';
-                    const dash = document.getElementById('dashboardContent');
-                    if (dash) {
-                        dash.style.display = 'block';
-                        requestAnimationFrame(() => dash.classList.add('visible'));
-                    }
-                }, 300);
-            } catch (error) {
-                console.error('Error rendering dashboard:', error);
-                showToast('Error rendering dashboard data', 'error');
-                document.getElementById('skeletonLoader').style.display = 'none';
+            // KPI values
+            document.querySelector('[data-stat="today"]').textContent = numFmt.format(data.guestsToday || 0);
+            document.querySelector('[data-stat="month"]').textContent = numFmt.format(data.guestsThisMonth || 0);
+            document.querySelector('[data-stat="reserved"]').textContent = numFmt.format(data.reservedGuests || 0);
+            document.querySelector('[data-stat="ytd"]').textContent = numFmt.format(data.guestsThisYear || 0);
+
+            // KPI meta & deltas
+            const bToday = data.todayBatches || 0;
+            document.getElementById('todayBatchesLabel').textContent =
+                `${numFmt.format(bToday)} ${bToday === 1 ? 'batch' : 'batches'} today`;
+            formatDeltaBadge(
+                document.getElementById('todayDeltaBadge'),
+                data.guestsToday || 0,
+                data.guestsYesterday || 0,
+                'vs yesterday'
+            );
+
+            document.getElementById('prevMonthRefLabel').textContent =
+                `Prev month: ${numFmt.format(data.guestsPrevMonth || 0)}`;
+            formatDeltaBadge(
+                document.getElementById('monthDeltaBadge'),
+                data.guestsThisMonth || 0,
+                data.guestsPrevMonth || 0,
+                'vs prev mo'
+            );
+
+            const rBatches = data.reservedBatches || 0;
+            document.getElementById('reservedBatchesLabel').textContent =
+                `${numFmt.format(rBatches)} pending ${rBatches === 1 ? 'batch' : 'batches'}`;
+
+            document.getElementById('kpiCurrentYear').textContent = data.currentYear || new Date().getFullYear();
+            document.getElementById('prevYearRefLabel').textContent =
+                `${data.prevYear || ''}: ${numFmt.format(data.guestsPrevYear || 0)}`;
+            document.getElementById('ytdAvgLabel').textContent =
+                `Avg ${numFmt.format(data.avgMonthlyGuests || 0)}/mo`;
+
+            // Monthly summary strip
+            document.getElementById('monthlyYearLabel').textContent = data.currentYear;
+            document.getElementById('monthlyPrevYearLabel').textContent = data.prevYear;
+            document.getElementById('csThisMonth').textContent = numFmt.format(data.guestsThisMonth || 0);
+            document.getElementById('csPrevMonth').textContent = numFmt.format(data.guestsPrevMonth || 0);
+            document.getElementById('csMonthlyAvg').textContent = numFmt.format(data.avgMonthlyGuests || 0);
+            document.getElementById('csPeakMonth').textContent =
+                data.peakMonthCount > 0 ? `${data.peakMonthLabel} (${numFmt.format(data.peakMonthCount)})` : '—';
+
+            // Operations snapshot
+            document.getElementById('snapSaved').textContent = numFmt.format(data.savedGuests || 0);
+            document.getElementById('snapDrivers').textContent = numFmt.format(data.driversCount || 0);
+            document.getElementById('snapGuides').textContent = numFmt.format(data.guidesCount || 0);
+
+            // Render monthly trend chart
+            renderMonthlyChart(data);
+
+            // Reveal dashboard smoothly
+            const skeleton = document.getElementById('skeletonLoader');
+            const dash = document.getElementById('dashboardContent');
+            if (skeleton) skeleton.style.display = 'none';
+            if (dash) {
+                dash.style.display = 'block';
+                requestAnimationFrame(() => dash.classList.add('visible'));
             }
         }
 
-        // ── Toast utility ────────────────────────────────────────────
-        function showToast(message, type = 'success') {
-            const map = {
-                success: { bg: '#22c55e', icon: 'bi-check-circle-fill', title: 'Success' },
-                error: { bg: '#ef4444', icon: 'bi-exclamation-triangle-fill', title: 'Error' },
-                info: { bg: '#1a6ef5', icon: 'bi-info-circle-fill', title: 'Info' }
-            };
-            const { bg, icon, title } = map[type] || map.info;
-            const id = 'toast-' + Date.now();
-            const html = `
-                <div id="${id}" class="toast border-0 text-white"
-                     style="background:${bg};border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.15);"
-                     role="alert" aria-atomic="true" data-bs-delay="4000">
-                    <div class="toast-header border-0 text-white" style="background:transparent;">
-                        <i class="bi ${icon} me-2"></i>
-                        <strong class="me-auto">${title}</strong>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
-                    </div>
-                    <div class="toast-body" style="padding-top:0;">${message}</div>
-                </div>`;
-            let container = document.getElementById('toastContainer');
-            if (!container) {
-                container = document.createElement('div');
-                container.id = 'toastContainer';
-                container.className = 'toast-container position-fixed top-0 end-0 p-3';
-                container.style.zIndex = '1090';
-                document.body.appendChild(container);
-            }
-            container.insertAdjacentHTML('beforeend', html);
-            const el = document.getElementById(id);
-            new bootstrap.Toast(el).show();
-            el.addEventListener('hidden.bs.toast', () => el.remove());
-        }
-
-        // ── Live date badge ──────────────────────────────────────────
-        document.getElementById('liveDateBadge').textContent =
-            new Date().toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
-
-        // ── Welcome toast (once per session) ─────────────────────────
-        $(document).ready(function () {
-            const name = '@(User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "User")';
-            if (name && !sessionStorage.getItem('welcomeToastShown')) {
-                showToast(`Welcome back, ${name}! 👋`, 'success');
-                sessionStorage.setItem('welcomeToastShown', 'true');
-            }
-            
-            // Load dashboard data
-            loadDashboardData();
+        document.addEventListener('DOMContentLoaded', function () {
+            setTimeGreeting();
+            loadDashboardData(false);
         });
     </script>
 }

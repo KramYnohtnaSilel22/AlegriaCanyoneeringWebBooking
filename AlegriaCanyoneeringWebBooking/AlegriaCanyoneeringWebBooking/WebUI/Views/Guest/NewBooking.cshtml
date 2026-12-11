@@ -1,14 +1,16 @@
-﻿@model GuestListViewModel
+@model GuestListViewModel
 @using System.Text.Json
 @{
     ViewData["Title"] = "New Booking";
     var batchDetails = ViewBag.BatchDetails ?? new { };
     var serializedBatch = JsonSerializer.Serialize(batchDetails);
+    var existingBatchGuestsJson = JsonSerializer.Serialize(ViewBag.ExistingBatchGuests ?? Array.Empty<object>());
+    var currentBatchCode = (ViewBag.CurrentBatch as string) ?? "";
+    var initialNatType = Model.NewGuest?.NationalityType ?? "";
+    var initialNatId = Model.NewGuest?.NationalityId?.ToString() ?? "";
     bool isReadonly = ViewBag.IsReadonly ?? false;
     bool operatorLocked = ViewBag.OperatorLocked ?? false;
 }
-
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
 <style>
     .nb-wrap * {
@@ -35,7 +37,7 @@
             gap: 0.5rem;
         }
 
-    /* Guest counter pill */
+    /* Guest counter pill (display only) */
     .nb-counter {
         display: inline-flex;
         align-items: center;
@@ -47,12 +49,59 @@
         font-size: 0.875rem;
         font-weight: 600;
         color: #1a6ef5;
+        user-select: none;
+        cursor: default;
     }
 
         .nb-counter span {
-            font-size: 1.1rem;
+            font-size: 1.05rem;
             font-weight: 800;
         }
+
+    .btn-nb-queue {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.6rem 1.1rem;
+        background: #ffffff;
+        color: #0f3460;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        font-family: 'Outfit',sans-serif;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+        .btn-nb-queue:hover:not(:disabled) {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1a6ef5;
+        }
+
+        .btn-nb-queue:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+    .nb-modal-header {
+        background: linear-gradient(135deg, #0f3460, #1a6ef5);
+        color: #ffffff;
+        padding: 1rem 1.35rem;
+        border-bottom: none;
+    }
+
+    .nb-modal-count {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.16rem 0.6rem;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.18);
+        color: #ffffff;
+        font-size: 0.76rem;
+        font-weight: 700;
+    }
 
     /* ── Card ─────────────────────────────────────── */
     .nb-card {
@@ -202,6 +251,75 @@
             cursor: not-allowed;
             transform: none;
         }
+
+    /* ── Queued batch table ───────────────────────── */
+    .nb-queue-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+
+        .nb-queue-table thead th {
+            background: #f8fafd;
+            color: #475569;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 0.65rem 1rem;
+            border-bottom: 1px solid #e6ecf5;
+            white-space: nowrap;
+        }
+
+        .nb-queue-table tbody td {
+            padding: 0.65rem 1rem;
+            font-size: 0.85rem;
+            color: #1e293b;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+
+        .nb-queue-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+    .nb-nat-pill {
+        display: inline-block;
+        padding: 0.16rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #dbeafe;
+    }
+
+    .nb-saved-pill {
+        display: inline-block;
+        padding: 0.16rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: #dcfce7;
+        color: #15803d;
+        border: 1px solid #bbf7d0;
+    }
+
+    .btn-nb-remove {
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        color: #b91c1c;
+        border-radius: 7px;
+        padding: 0.22rem 0.55rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+        .btn-nb-remove:hover {
+            background: #fee2e2;
+        }
 </style>
 
 <!-- Server-side toast -->
@@ -231,7 +349,7 @@
             <i class="bi bi-person-plus-fill" style="color:#1a6ef5;"></i>
             New Booking
         </h2>
-        <div class="nb-counter">
+        <div class="nb-counter" aria-live="polite">
             <i class="bi bi-people-fill"></i>
             Total Guests: <span id="totalGuestsCount">0</span>
         </div>
@@ -391,15 +509,67 @@
 
         <!-- Footer actions -->
         <div class="nb-footer">
-            <button id="addGuestBtn" type="button" class="btn-nb-add">
-                <i class="bi bi-person-plus"></i> Add Guest
-            </button>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button id="addGuestBtn" type="button" class="btn-nb-add">
+                    <i class="bi bi-person-plus"></i> Add Guest
+                </button>
+                <button id="viewQueueBtn" type="button" class="btn-nb-queue"
+                        data-bs-toggle="modal" data-bs-target="#queuedGuestsModal" disabled>
+                    <i class="bi bi-list-check"></i> View Queue (<span id="queueBtnCount">0</span>)
+                </button>
+            </div>
             <button type="submit" id="saveBtn" class="btn-nb-save" disabled>
                 <i class="bi bi-save"></i> Save All Guests
             </button>
         </div>
 
     </form>
+</div>
+
+<!-- Queued Guests Modal -->
+<div class="modal fade" id="queuedGuestsModal" tabindex="-1" aria-labelledby="queuedGuestsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header nb-modal-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-list-check fs-5"></i>
+                    <h5 class="modal-title fw-bold mb-0" id="queuedGuestsModalLabel" style="font-size:1rem;">
+                        Queued Guests in This Batch
+                    </h5>
+                    <span class="nb-modal-count" id="modalQueueCount">0</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="table-responsive">
+                    <table class="nb-queue-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Full Name</th>
+                                <th>Age</th>
+                                <th>Gender</th>
+                                <th>Nationality</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="queuedGuestsBody">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">
+                                    No guests added to this batch yet.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-top" style="background:#f8fafd;padding:0.85rem 1.25rem;">
+                <button type="button" class="btn btn-light border px-4" style="border-radius:9px;font-weight:600;font-size:0.86rem;" data-bs-dismiss="modal">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {
@@ -451,28 +621,109 @@
             var getNatUrl       = '@Url.Action("GetNationalities", "Guest")';
             var isReadonly      = '@((ViewBag.IsReadonly ?? false).ToString().ToLower())' === 'true';
             var operatorLocked  = '@((ViewBag.OperatorLocked ?? false).ToString().ToLower())' === 'true';
+            var currentBatchKey = '@currentBatchCode';
+            var existingGuests  = @Html.Raw(existingBatchGuestsJson);
+            var initialNatType  = '@initialNatType';
+            var initialNatId    = '@initialNatId';
+            var storageBatchKey = currentBatchKey ? ('guestsBatch_' + currentBatchKey) : 'guestsBatch';
+
+            var foreignNatCache = null;
+            var natRequestSeq   = 0;
+            var loadedNatType   = null;
 
             // Server toast
             var $st = document.getElementById('guestToast');
             if ($st) new bootstrap.Toast($st).show();
 
-            // Nationality options
-            function updateNatOptions(choice) {
+            function escapeHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function getNationalityDisplayName(type, id) {
+                var sid = String(id ?? '');
+                if (type === 'Local') {
+                    if (sid === '1') return 'Within Cebu Province';
+                    if (sid === '2') return 'Outside Cebu Province';
+                    return 'Local';
+                }
+                if (foreignNatCache && foreignNatCache.length) {
+                    var found = foreignNatCache.find(function (item) { return String(item.id) === sid; });
+                    if (found) return found.natName;
+                }
+                var opt = $list.find('option[value="' + sid + '"]');
+                return opt.length ? opt.text() : ('ID ' + sid);
+            }
+
+            function applySelectedNat(preferredId) {
+                if (preferredId !== undefined && preferredId !== null && String(preferredId) !== '') {
+                    var sid = String(preferredId);
+                    if ($list.find('option[value="' + sid + '"]').length > 0) {
+                        $list.val(sid);
+                        localStorage.setItem('selectedNationalityId', sid);
+                        return;
+                    }
+                }
+                var currentVal = $list.val();
+                if (currentVal) {
+                    localStorage.setItem('selectedNationalityId', String(currentVal));
+                }
+            }
+
+            function populateForeignSelect(data, preferredId) {
                 $list.empty();
-                var savedId = localStorage.getItem('selectedNationalityId');
+                data.forEach(function (item) {
+                    $list.append(new Option(item.natName, String(item.id)));
+                });
+                loadedNatType = 'Foreign';
+                applySelectedNat(preferredId);
+                renderQueuedGuests(guestsBatch);
+            }
+
+            // Nationality options (cached & race-condition free)
+            function updateNatOptions(choice, preferredId) {
+                var targetId = (preferredId !== undefined && preferredId !== null && String(preferredId) !== '')
+                    ? String(preferredId)
+                    : localStorage.getItem('selectedNationalityId');
+
                 if (choice === 'Local') {
-                    $list.append(new Option('Within Cebu Province',  '1'));
-                    $list.append(new Option('Outside Cebu Province', '2'));
-                    if (savedId === '1' || savedId === '2') $list.val(savedId);
-                } else if (choice === 'Foreign') {
-                    $list.append(new Option('Loading...', ''));
-                    $.getJSON(getNatUrl).done(function(data) {
+                    natRequestSeq++;
+                    if (loadedNatType !== 'Local') {
                         $list.empty();
-                        data.forEach(function(item) { $list.append(new Option(item.natName, item.id)); });
-                        setTimeout(function() { if (savedId) $list.val(savedId); }, 50);
-                    }).fail(function() { $list.empty().append(new Option('Error loading', '')); });
+                        $list.append(new Option('Within Cebu Province',  '1'));
+                        $list.append(new Option('Outside Cebu Province', '2'));
+                        loadedNatType = 'Local';
+                    }
+                    applySelectedNat(targetId === '1' || targetId === '2' ? targetId : '1');
+                } else if (choice === 'Foreign') {
+                    if (foreignNatCache && foreignNatCache.length) {
+                        if (loadedNatType !== 'Foreign') {
+                            populateForeignSelect(foreignNatCache, targetId);
+                        } else {
+                            applySelectedNat(targetId);
+                        }
+                        return;
+                    }
+
+                    var reqId = ++natRequestSeq;
+                    loadedNatType = null;
+                    $list.empty().append(new Option('Loading...', ''));
+                    $.getJSON(getNatUrl).done(function (data) {
+                        foreignNatCache = Array.isArray(data) ? data : [];
+                        if (reqId !== natRequestSeq) return; // ignore stale response
+                        populateForeignSelect(foreignNatCache, targetId);
+                    }).fail(function () {
+                        if (reqId !== natRequestSeq) return;
+                        $list.empty().append(new Option('Error loading nationalities', ''));
+                    });
                 } else {
-                    $list.append(new Option('-- Select --', ''));
+                    natRequestSeq++;
+                    loadedNatType = null;
+                    $list.empty().append(new Option('-- Select --', ''));
                 }
             }
 
@@ -483,9 +734,69 @@
                 $arrivalDateInput.prop('readonly', false);
             }
 
+            function unlockInputsIfAllowed() {
+                if (!operatorLocked && !isReadonly) $operatorInput.prop('disabled', false);
+                if (!isReadonly) $tourAreaInput.prop('disabled', false);
+            }
+
+            function renderQueuedGuests(batch) {
+                var $tbody = $('#queuedGuestsBody');
+                var existingCount = Array.isArray(existingGuests) ? existingGuests.length : 0;
+                var newCount = batch ? batch.length : 0;
+                var totalCount = existingCount + newCount;
+
+                $('#modalQueueCount').text(totalCount + (totalCount === 1 ? ' guest' : ' guests'));
+                $('#queueBtnCount').text(totalCount);
+                $('#viewQueueBtn').prop('disabled', totalCount < 1);
+
+                if (totalCount === 0) {
+                    $tbody.html('<tr><td colspan="6" class="text-center text-muted py-4">No guests added to this batch yet.</td></tr>');
+                    return;
+                }
+
+                var rows = [];
+                if (existingCount > 0) {
+                    existingGuests.forEach(function (g, idx) {
+                        rows.push(
+                            '<tr>'
+                            + '<td class="text-muted fw-semibold">' + (idx + 1) + '</td>'
+                            + '<td class="fw-semibold text-dark">' + escapeHtml(g.fullname) + '</td>'
+                            + '<td>' + escapeHtml(g.age) + '</td>'
+                            + '<td>' + escapeHtml(g.gender) + '</td>'
+                            + '<td><span class="nb-nat-pill">' + escapeHtml(g.nationalityName || 'N/A') + '</span></td>'
+                            + '<td class="text-end"><span class="nb-saved-pill">Saved</span></td>'
+                            + '</tr>'
+                        );
+                    });
+                }
+
+                if (newCount > 0) {
+                    batch.forEach(function (g, idx) {
+                        var natLabel = getNationalityDisplayName(g.NationalityType, g.NationalityId);
+                        rows.push(
+                            '<tr>'
+                            + '<td class="text-muted fw-semibold">' + (existingCount + idx + 1) + '</td>'
+                            + '<td class="fw-semibold text-dark">' + escapeHtml(g.Fullname) + '</td>'
+                            + '<td>' + escapeHtml(g.Age) + '</td>'
+                            + '<td>' + escapeHtml(g.Gender) + '</td>'
+                            + '<td><span class="nb-nat-pill">' + escapeHtml(natLabel) + '</span></td>'
+                            + '<td class="text-end">'
+                            + '<button type="button" class="btn-nb-remove" data-remove-idx="' + idx + '" title="Remove guest">'
+                            + '<i class="bi bi-trash3"></i> Remove</button>'
+                            + '</td></tr>'
+                        );
+                    });
+                }
+
+                $tbody.html(rows.join(''));
+            }
+
             function updateCount(batch) {
-                $totalCount.text(batch.length);
-                $saveBtn.prop('disabled', batch.length < 1);
+                var existingCount = Array.isArray(existingGuests) ? existingGuests.length : 0;
+                var newCount = batch ? batch.length : 0;
+                $totalCount.text(existingCount + newCount);
+                $saveBtn.prop('disabled', newCount < 1);
+                renderQueuedGuests(batch);
             }
 
             function prefillLast(guest) {
@@ -494,8 +805,12 @@
                 $('[name="NewGuest.Age"]').val('');
                 $('[name="NewGuest.ContactNumber"]').val('');
                 $('[name="NewGuest.Gender"]').val(guest.Gender);
-                $('[name="NewGuest.NationalityType"]').val(guest.NationalityType).trigger('change');
-                setTimeout(function() { $('[name="NewGuest.NationalityId"]').val(guest.NationalityId); }, 300);
+                // Keep exact NationalityType + NationalityId without wiping selection or re-fetching
+                $type.val(guest.NationalityType);
+                localStorage.setItem('selectedNationalityType', guest.NationalityType);
+                localStorage.setItem('selectedNationalityId', String(guest.NationalityId));
+                updateNatOptions(guest.NationalityType, guest.NationalityId);
+
                 $('[name="NewGuest.Area"]').val(guest.Area);
                 if (!$arrivalDateInput.val() && guest.ArrivalDate) {
                     var dt = new Date(guest.ArrivalDate);
@@ -504,75 +819,96 @@
             }
 
             // Init
-            var savedType = localStorage.getItem('selectedNationalityType') || $type.val();
-            $type.val(savedType);
-            updateNatOptions(savedType);
+            var guestsBatch = JSON.parse(localStorage.getItem(storageBatchKey)) || [];
             if (isReadonly) lockInputs();
 
-            var guestsBatch = JSON.parse(localStorage.getItem('guestsBatch')) || [];
-            if (guestsBatch.length > 0) { lockInputs(); updateCount(guestsBatch); prefillLast(guestsBatch[guestsBatch.length - 1]); }
-            else updateCount(guestsBatch);
+            if (guestsBatch.length > 0) {
+                lockInputs();
+                updateCount(guestsBatch);
+                prefillLast(guestsBatch[guestsBatch.length - 1]);
+            } else {
+                var savedType = initialNatType || localStorage.getItem('selectedNationalityType') || $type.val();
+                var savedId   = initialNatId   || localStorage.getItem('selectedNationalityId');
+                $type.val(savedType);
+                updateNatOptions(savedType, savedId);
+                updateCount(guestsBatch);
+            }
 
-            $type.on('change', function() {
+            $type.on('change', function () {
                 var t = $(this).val();
                 localStorage.setItem('selectedNationalityType', t);
                 localStorage.removeItem('selectedNationalityId');
-                updateNatOptions(t);
+                updateNatOptions(t, null);
             });
 
-            $list.on('change', function() { localStorage.setItem('selectedNationalityId', $(this).val()); });
+            $list.on('change', function () {
+                var v = $(this).val();
+                if (v) localStorage.setItem('selectedNationalityId', String(v));
+            });
 
-            $arrivalDateInput.on('change', function() {
+            $(document).on('click', '.btn-nb-remove', function () {
+                var idx = parseInt($(this).data('remove-idx'), 10);
+                if (!isNaN(idx) && idx >= 0 && idx < guestsBatch.length) {
+                    var removed = guestsBatch.splice(idx, 1)[0];
+                    localStorage.setItem(storageBatchKey, JSON.stringify(guestsBatch));
+                    if (guestsBatch.length === 0) unlockInputsIfAllowed();
+                    updateCount(guestsBatch);
+                    showToast('Removed "' + removed.Fullname + '" from batch.', 'warning');
+                }
+            });
+
+            $arrivalDateInput.on('change', function () {
                 if ($(this).val()) localStorage.setItem('initialArrivalDate', new Date($(this).val()).toISOString());
             });
 
-            $operatorInput.on('change', function() {
+            $operatorInput.on('change', function () {
                 if ($operatorHidden.length) $operatorHidden.val($(this).val());
             });
 
-                   $('#addGuestBtn').on('click', function () {
-            var arrivalVal = $arrivalDateInput.val();
+            $('#addGuestBtn').on('click', function () {
+                var arrivalVal = $arrivalDateInput.val();
 
-           
-            var opId = null;
-            if (operatorLocked) {
-                opId = parseInt($operatorHidden.val()) || parseInt($operatorInput.val()) || null;
-            } else {
-                opId = parseInt($operatorInput.val()) || null;
-            }
+                var opId = null;
+                if (operatorLocked) {
+                    opId = parseInt($operatorHidden.val()) || parseInt($operatorInput.val()) || null;
+                } else {
+                    opId = parseInt($operatorInput.val()) || null;
+                }
 
-            var guest = {
-                OperatorId:      opId,
-                Fullname:        $('[name="NewGuest.Fullname"]').val().trim(),
-                Age:             $('[name="NewGuest.Age"]').val(),
-                Gender:          $('[name="NewGuest.Gender"]').val(),
-                ContactNumber:   $('[name="NewGuest.ContactNumber"]').val().trim() || "0", 
-                NationalityType: $('[name="NewGuest.NationalityType"]').val(),
-                NationalityId:   parseInt($('[name="NewGuest.NationalityId"]').val()) || null,
-                Area:            $('[name="NewGuest.Area"]').val(),
-                ArrivalDate:     arrivalVal ? new Date(arrivalVal).toISOString() : null
-            };
+                var guest = {
+                    OperatorId:      opId,
+                    Fullname:        $('[name="NewGuest.Fullname"]').val().trim(),
+                    Age:             $('[name="NewGuest.Age"]').val(),
+                    Gender:          $('[name="NewGuest.Gender"]').val(),
+                    ContactNumber:   $('[name="NewGuest.ContactNumber"]').val().trim() || "0",
+                    NationalityType: $('[name="NewGuest.NationalityType"]').val(),
+                    NationalityId:   parseInt($('[name="NewGuest.NationalityId"]').val()) || null,
+                    Area:            $('[name="NewGuest.Area"]').val(),
+                    ArrivalDate:     arrivalVal ? new Date(arrivalVal).toISOString() : null
+                };
 
-            if (!guest.Fullname || !guest.OperatorId || !guest.Age || !guest.Gender ||
-                !guest.NationalityType || !guest.NationalityId || !guest.ArrivalDate || !guest.Area) {
-                showToast('Please fill in all required fields.', 'warning');
-                return;
-            }
+                if (!guest.Fullname || !guest.OperatorId || !guest.Age || !guest.Gender ||
+                    !guest.NationalityType || !guest.NationalityId || !guest.ArrivalDate || !guest.Area) {
+                    showToast('Please fill in all required fields.', 'warning');
+                    return;
+                }
 
-            guestsBatch.push(guest);
-            localStorage.setItem('guestsBatch', JSON.stringify(guestsBatch));
-            localStorage.setItem('selectedNationalityType', guest.NationalityType);
-            localStorage.setItem('selectedNationalityId', guest.NationalityId.toString());
+                guestsBatch.push(guest);
+                localStorage.setItem(storageBatchKey, JSON.stringify(guestsBatch));
+                localStorage.setItem('selectedNationalityType', guest.NationalityType);
+                localStorage.setItem('selectedNationalityId', String(guest.NationalityId));
 
-            updateCount(guestsBatch);
-            lockInputs();
-            prefillLast(guest);
-            showToast('"' + guest.Fullname + '" added successfully!', 'success');
-        });
+                updateCount(guestsBatch);
+                lockInputs();
+                prefillLast(guest);
+                $('[name="NewGuest.Fullname"]').trigger('focus');
+                showToast('"' + guest.Fullname + '" added to batch!', 'success');
+            });
 
             // Save
-            $('#guestForm').on('submit', function() {
+            $('#guestForm').on('submit', function () {
                 $batchGuestsJson.val(JSON.stringify(guestsBatch));
+                localStorage.removeItem(storageBatchKey);
                 localStorage.removeItem('guestsBatch');
                 localStorage.removeItem('selectedNationalityType');
                 localStorage.removeItem('selectedNationalityId');

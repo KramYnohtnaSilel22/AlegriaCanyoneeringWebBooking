@@ -2,9 +2,11 @@ using AlegriaCanyoneeringWebBooking;
 using AlegriaCanyoneeringWebBooking.Domain.Models;
 using AlegriaCanyoneeringWebBooking.Middleware;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi.Models;
+using System.IO.Compression;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -94,6 +96,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 // Services
 builder.Services.AddScoped<IGuestService, GuestService>();
+builder.Services.AddSingleton<IAppCacheService, AppCacheService>();
+builder.Services.AddResponseCaching();
 
 // CORS
 builder.Services.AddCors(options =>
@@ -133,9 +137,33 @@ builder.Services.AddSession(options =>
 // Authorization
 builder.Services.AddAuthorization();
 
-builder.Services.AddResponseCompression();
+// Fast Brotli + Gzip compression for JSON APIs and static assets
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[]
+    {
+        "application/json",
+        "application/javascript",
+        "text/css",
+        "image/svg+xml"
+    });
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
 
 var app = builder.Build();
+
+// Compress responses before static files & API endpoints
+app.UseResponseCompression();
 
 #region Static Files (works locally + IIS)
 var activeStaticRoot = builder.Environment.WebRootPath
@@ -146,7 +174,12 @@ if (activeStaticRoot != null && Directory.Exists(activeStaticRoot))
     app.UseStaticFiles(new StaticFileOptions
     {
         FileProvider = new PhysicalFileProvider(activeStaticRoot),
-        RequestPath = "" // root
+        RequestPath = "", // root
+        OnPrepareResponse = ctx =>
+        {
+            // Cache static assets for 7 days (versioned with asp-append-version)
+            ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=604800";
+        }
     });
 }
 else
@@ -184,9 +217,9 @@ app.UseWhen(context => context.Request.Path.StartsWithSegments("/api"), appBuild
 });
 
 app.UseRouting();
+app.UseResponseCaching();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseResponseCompression();
 
 app.MapControllers();
 app.MapControllerRoute(
