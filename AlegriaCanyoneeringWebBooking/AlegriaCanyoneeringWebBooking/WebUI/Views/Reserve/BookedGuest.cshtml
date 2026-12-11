@@ -202,10 +202,7 @@
 
     <!-- Table -->
     <div id="batchesTableContainer" class="bg-card" style="display:none;">
-        <div class="bg-card-body position-relative">
-            <div id="tableLoader" class="position-absolute top-50 start-50 translate-middle" style="z-index:1050;display:none;">
-                <div class="spinner-border text-primary" role="status" style="width:2.5rem;height:2.5rem;"></div>
-            </div>
+        <div class="bg-card-body">
             <div class="table-responsive">
                 <table id="batchesTable" class="table table-hover align-middle w-100">
                       <thead>
@@ -375,7 +372,6 @@
                     return;
                 }
 
-                $('#tableLoader').show();
                 $('#batchesTableContainer').show();
 
                 if ($.fn.DataTable.isDataTable('#batchesTable')) {
@@ -400,13 +396,11 @@
                             d.__RequestVerificationToken = $('input[name="__RequestVerificationToken"]').val();
                         },
                         error: function (xhr) {
-                            $('#tableLoader').hide();
                             updateGuestCount(0, startDate, endDate);
                             showToast('Error loading data.', 'danger');
                             console.error(xhr.responseText || xhr.statusText);
                         },
                         dataSrc: function (json) {
-                            $('#tableLoader').hide();
                             $('#batchesTableContainer').show();
                             updateGuestCount(json.totalGuestsCount || 0, startDate, endDate);
                             if (json.data && json.data.length > 0) $('#emptyState').hide();
