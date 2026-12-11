@@ -396,8 +396,7 @@
                         <div class="nb-field">
                             <label class="nb-label">Full Name<span class="req">*</span></label>
                             <input asp-for="NewGuest.Fullname" class="nb-input"
-                                   placeholder="e.g. Juan Dela Cruz"
-                                   oninput="this.value=this.value.replace(/[^A-Za-zÑñ\s]/g,'')"/>
+                                   placeholder="e.g. Juan Dela Cruz" />
                         </div>
                     </div>
 
@@ -853,7 +852,7 @@
                     localStorage.setItem(storageBatchKey, JSON.stringify(guestsBatch));
                     if (guestsBatch.length === 0) unlockInputsIfAllowed();
                     updateCount(guestsBatch);
-                    showToast('Removed "' + removed.Fullname + '" from batch.', 'warning');
+                    showToast('Removed "' + escapeHtml(removed.Fullname) + '" from batch.', 'warning');
                 }
             });
 
@@ -902,7 +901,7 @@
                 lockInputs();
                 prefillLast(guest);
                 $('[name="NewGuest.Fullname"]').trigger('focus');
-                showToast('"' + guest.Fullname + '" added to batch!', 'success');
+                showToast('"' + escapeHtml(guest.Fullname) + '" added to batch!', 'success');
             });
 
             // Save

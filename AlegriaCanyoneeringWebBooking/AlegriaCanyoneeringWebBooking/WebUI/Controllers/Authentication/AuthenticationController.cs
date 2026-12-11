@@ -29,11 +29,17 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         // LOGIN — GET
         // =========================================================
         [HttpGet]
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl = null)
         {
             if (User.Identity?.IsAuthenticated == true)
+            {
+                if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    return LocalRedirect(returnUrl);
                 return RedirectToAction("Index", "Dashboard");
-            return View();
+            }
+
+            ViewData["ReturnUrl"] = returnUrl;
+            return View(new LoginViewModel());
         }
 
         // =========================================================
@@ -41,23 +47,26 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
         // =========================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Login(string username, string password)
+        public async Task<IActionResult> Login(string username, string password, bool rememberMe = false, string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = returnUrl;
+            var viewModel = new LoginViewModel { Username = username, RememberMe = rememberMe };
+
             // ── Blank checks ───────────────────────────────────────
             if (string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(password))
             {
                 TempData["ErrorMessage"] = "Please fill up both username and password.";
-                return View();
+                return View(viewModel);
             }
             if (string.IsNullOrWhiteSpace(username))
             {
                 TempData["ErrorMessage"] = "Please fill up your username.";
-                return View();
+                return View(viewModel);
             }
             if (string.IsNullOrWhiteSpace(password))
             {
                 TempData["ErrorMessage"] = "Please fill up your password.";
-                return View();
+                return View(viewModel);
             }
 
             // ── Rate limiter keys (per username) ───────────────────
@@ -75,7 +84,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                     ? $"Too many failed attempts. Try again in {minsLeft} minutes."
                     : "Too many failed attempts. Try again in less than a minute.";
 
-                return View();
+                return View(viewModel);
             }
 
             // ── Find user & verify credentials ────────────────────
@@ -118,7 +127,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                         : $"Invalid username or password. {attemptsLeft} attempts remaining.";
                 }
 
-                return View();
+                return View(viewModel);
             }
 
             // ── Credentials valid — clear rate limit state ─────────
@@ -129,7 +138,7 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
             if (user!.Roles == null)
             {
                 TempData["ErrorMessage"] = "User role not found. Please contact the administrator.";
-                return View();
+                return View(viewModel);
             }
 
             // ── Build claims ───────────────────────────────────────
@@ -154,15 +163,20 @@ namespace AlegriaCanyoneeringWebBooking.Controllers
                 claimsPrincipal,
                 new AuthenticationProperties
                 {
-                    IsPersistent = false,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8),
-                    AllowRefresh = true
+                    IsPersistent = rememberMe,
+                    ExpiresUtc = rememberMe
+                        ? DateTimeOffset.UtcNow.AddDays(30)
+                        : DateTimeOffset.UtcNow.AddHours(8),
+                    AllowRefresh = !rememberMe
                 }
             );
 
             HttpContext.Session.SetString("Username", user.Username);
             HttpContext.Session.SetString("Role", user.Roles.Name);
             HttpContext.Session.SetInt32("UserId", user.Id);
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+                return LocalRedirect(returnUrl);
 
             return RedirectToAction("Index", "Dashboard");
         }

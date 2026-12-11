@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace AlegriaCanyoneeringWebBooking.Models
@@ -12,7 +12,7 @@ namespace AlegriaCanyoneeringWebBooking.Models
 
         [StringLength(1000, ErrorMessage = "Full name cannot exceed 1000 characters")]
         [Display(Name = "Full Name")]
-        [RegularExpression(@"^[A-Za-zÑñ\s]+$", ErrorMessage = "Full name can only contain letters, Ñ/ñ, and spaces")]
+        [RegularExpression(@"^[^<>]+$", ErrorMessage = "Full name cannot contain < or > characters")]
         public string? Fullname { get; set; }
 
 

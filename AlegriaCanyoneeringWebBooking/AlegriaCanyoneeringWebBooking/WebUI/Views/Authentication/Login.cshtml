@@ -301,11 +301,37 @@
         }
     }
 
-    /* ── Forgot Link ───────────────────────────────── */
+    /* ── Remember Me & Forgot Row ─────────────────── */
+    .login-options {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin: -0.25rem 0 1.25rem;
+    }
+
+    .remember-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: #334155;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .remember-checkbox {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: var(--blue-deep);
+        cursor: pointer;
+        border-radius: 4px;
+    }
+
     .forgot-link {
-        display: block;
-        text-align: center;
-        margin-top: 1.25rem;
         font-size: 0.85rem;
         color: var(--blue-mid);
         text-decoration: none;
@@ -433,6 +459,7 @@
             <form asp-action="Login" asp-controller="Authentication"
                   method="post" novalidate id="loginForm">
                 @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
 
                 <!-- Username -->
                 <div class="field-group">
@@ -466,15 +493,25 @@
                     <span asp-validation-for="Password" class="field-error"></span>
                 </div>
 
+                <!-- Remember Me & Forgot Password -->
+                <div class="login-options">
+                    <label class="remember-label" for="rememberMe">
+                        <input asp-for="RememberMe"
+                               type="checkbox"
+                               id="rememberMe"
+                               class="remember-checkbox" />
+                        <span>Remember me</span>
+                    </label>
+                    <a asp-action="ForgotPassword" asp-controller="Authentication"
+                       class="forgot-link">
+                        Forgot password?
+                    </a>
+                </div>
+
                 <!-- Submit -->
                 <button type="submit" class="btn-login" id="loginBtn">
                     Sign In
                 </button>
-
-                <a asp-action="ForgotPassword" asp-controller="Authentication"
-                   class="forgot-link">
-                    Forgot your password?
-                </a>
             </form>
 
         </div>
