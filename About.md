@@ -1,30 +1,46 @@
-About Alegria Canyoneering Web Booking
+# About Alegria Canyoneering Web Booking
 
-Transforming Guest Bookings — One Click at a Time
+**Transforming Guest Bookings & Tourism Operations in Alegria — One Click at a Time**
 
-Alegria Canyoneering Web Booking is an online booking platform built to make guest reservations efficient, reliable, and effortless.
-Designed with both guests and operators in mind, it simplifies the entire booking process — from new reservations to guest management, ensuring a smooth and responsive experience every step of the way.
+Alegria Canyoneering Web Booking is a unified online booking and operations management platform built for tourism operators, dispatchers, and local administrators in **Alegria, Cebu**. Designed for speed, clarity, and reliability, it connects every step of the canyoneering guest journey—from initial reservation to wristband check-in, guide/driver dispatch, and official tourism reporting.
 
-What Is This App?
+---
 
-This application focuses on streamlining web-based bookings for tourism operators in Alegria.
-It enables operators to efficiently handle:
+## What This Platform Does
 
-New Bookings
+- **Streamlined Guest & Batch Bookings**
+  - Create single or group guest batches, manage anticipated **Saved Guests** drafts, confirm **Reserve Bookings**, and track **Booked Guests** with date-range filters and live totals.
+  - Append additional guests to existing saved batches seamlessly while preserving batch metadata and nationality defaults.
+- **QR Wristband Printing & On-Site Check-In**
+  - Generate print-ready `260mm × 40mm` Alegria guest wristband passes with unique per-guest QR codes, arrival timestamps, operator details, and batch tracking.
+  - Scan guest wristbands on-site via the **Guest Check-In** scanner for rapid arrival verification.
+- **Fair FIFO Guide & Driver Dispatching**
+  - Coordinate local **Guides**, **Outside Guides**, and **Drivers** through transparent first-in-first-out (FIFO) queues with drag-and-drop queue ordering, auto-selection, absent tracking, and live attendance/DTR logs.
+- **Operations Dashboard & Fast Performance**
+  - Real-time Philippine Time (PHT) KPIs, period-over-period comparisons, interactive monthly guest trends, and role-aware quick workflows.
+  - Backed by stampede-safe server caching with automatic invalidation, Brotli/Gzip response compression, and instant client-side dashboard snapshots.
+- **Official Tourism & Payroll Reporting**
+  - Generate print-ready, PDF, and Excel reports for **Guest**, **Area**, **Nationality**, **Operator**, **Driver/Guide Attendance**, and **DTR** records.
 
-Reservations
+---
 
-Guest Management
+## Built for Every Role
 
-The system bridges the gap between operators and guests, ensuring real-time coordination, faster responses, and an overall better guest experience.
+- **Super Admin:** Full operational visibility, system configuration, FIFO queue management, bookings, check-in, and all reports.
+- **Admin:** Booking management, guest check-in, user management, and tourism/attendance reporting.
+- **Operator:** Fast batch booking creation, guest draft management, reservations, confirmed bookings, and outside guide management.
+- **Staff:** Real-time dashboard overview and confirmed guest tracking.
 
-💡 Did You Know?
-Over 90% of travelers prefer booking online when the process is quick and user-friendly!
+---
 
-Our Mission
+## Our Mission
 
-To deliver a seamless and efficient booking experience that empowers tourism operators and enhances the guest journey through innovative technology, convenience, and reliability.
+To deliver a seamless, reliable, and transparent booking and dispatch platform that empowers Alegria tourism operators, supports fair local guide and driver rotation, and elevates every traveler's canyoneering experience.
 
-Our Vision
+## Our Vision
 
-To become the most trusted online booking solution in the tourism and hospitality industry — connecting guests and operators effortlessly, and setting the standard for digital transformation in tourism.
+To serve as the trusted digital backbone for eco-tourism operations in Alegria—connecting guests, accredited operators, guides, drivers, and local administrators effortlessly through modern technology.
+
+---
+
+Published by **JustClick Integrated Solutions Inc.**
