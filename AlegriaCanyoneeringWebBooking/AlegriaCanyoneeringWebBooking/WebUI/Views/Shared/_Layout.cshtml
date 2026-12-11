@@ -421,7 +421,7 @@
         <footer id="siteFooter">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-1">
                 <div>
-                    &copy; @DateTime.Now.Year <strong>Alegria Canyoneering WebBooking</strong>. All rights reserved.
+                    &copy; 2025 <strong>Alegria Canyoneering WebBooking</strong>. All rights reserved.
                 </div>
                 <div>
                     Published by
@@ -443,9 +443,10 @@
 
     <script>
         // ── Optional Legacy #example1 DataTable (only if present) ──
-        $(function () {
-            if ($("#example1").length && !$.fn.DataTable.isDataTable("#example1")) {
-                $("#example1").DataTable({
+        document.addEventListener("DOMContentLoaded", function () {
+            const jq = Reflect.get(window, "jQuery");
+            if (jq && jq("#example1").length && jq.fn && jq.fn.DataTable && !jq.fn.DataTable.isDataTable("#example1")) {
+                jq("#example1").DataTable({
                     responsive: true,
                     lengthChange: true,
                     autoWidth: false,
@@ -465,6 +466,8 @@
             const sidebar   = document.getElementById("sidebar");
             const header    = document.getElementById("mainHeader");
             const toggleBtn = document.querySelector(".header_toggle");
+            if (!sidebar || !header || !toggleBtn) return;
+
             const STORAGE_KEY = "alegria_sidebar_collapsed";
 
             const backdrop = document.createElement("div");
@@ -481,9 +484,10 @@
                 toggleBtn.setAttribute("aria-expanded", "false");
             }
 
-            function closeAllDropdowns() {
+            const closeAllDropdowns = () => {
+                const bsLib = Reflect.get(window, "bootstrap");
                 sidebar.querySelectorAll(".collapse.show").forEach(el => {
-                    const bs = bootstrap.Collapse.getInstance(el);
+                    const bs = bsLib && bsLib.Collapse ? bsLib.Collapse.getInstance(el) : null;
                     if (bs) bs.hide();
                     else el.classList.remove("show");
                 });
@@ -491,7 +495,7 @@
                     el.setAttribute("aria-expanded", "false");
                     el.classList.remove("expanded");
                 });
-            }
+            };
 
             toggleBtn.addEventListener("click", () => {
                 if (isMobile()) {

@@ -7,30 +7,71 @@
         .about-wrap {
             max-width: 1180px;
             margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
         }
 
-        .about-hero {
-            background: linear-gradient(140deg, var(--brand-navy-950) 0%, var(--brand-navy) 52%, var(--brand-navy-mid) 100%);
-            border-radius: 18px;
-            padding: 2.5rem 2.25rem;
-            color: #ffffff;
+        /* ── Masthead ─────────────────────────────────────────── */
+        .about-masthead {
             position: relative;
+            background: linear-gradient(155deg, var(--brand-navy-950) 0%, var(--brand-navy) 66%, #133c6f 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 2.25rem 2.5rem;
+            color: #ffffff;
             overflow: hidden;
-            margin-bottom: 1.5rem;
-            box-shadow: 0 12px 32px rgba(15, 52, 96, 0.16);
+            box-shadow: 0 10px 28px rgba(10, 34, 64, 0.14);
         }
 
-            .about-hero::after {
-                content: '';
-                position: absolute;
-                width: 320px;
-                height: 320px;
-                border-radius: 50%;
-                border: 42px solid rgba(255, 255, 255, 0.05);
-                right: -90px;
-                top: -90px;
-                pointer-events: none;
-            }
+        /* Quiet topographic contour texture — canyon elevation reference */
+        .about-masthead::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360' viewBox='0 0 640 360' fill='none'%3E%3Cpath d='M-40 310C80 250 175 290 280 230C385 170 465 190 680 95' stroke='%23ffffff' stroke-opacity='0.06' stroke-width='1'/%3E%3Cpath d='M-40 265C90 205 185 245 290 185C395 125 475 145 680 50' stroke='%23ffffff' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M-40 220C100 160 195 200 300 140C405 80 485 100 680 5' stroke='%23ffffff' stroke-opacity='0.04' stroke-width='1'/%3E%3Cpath d='M-40 355C70 295 165 335 270 275C375 215 455 235 680 140' stroke='%23ffffff' stroke-opacity='0.05' stroke-width='1'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right center;
+            background-size: cover;
+            pointer-events: none;
+        }
+
+        .about-masthead-grid {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) minmax(270px, 0.8fr);
+            gap: 2.25rem;
+            align-items: end;
+        }
+
+        .about-brand-lockup {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            margin-bottom: 1.35rem;
+        }
+
+        .about-crest {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            background: #fafafa;
+            padding: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .about-crest img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
 
         .about-kicker {
             display: inline-flex;
@@ -40,230 +81,736 @@
             font-weight: 700;
             letter-spacing: 0.1em;
             text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.78);
-            margin-bottom: 0.75rem;
+            color: rgba(255, 255, 255, 0.82);
         }
 
-            .about-kicker::before {
-                content: '';
-                width: 18px;
-                height: 2.5px;
-                border-radius: 2px;
-                background: var(--brand-amber);
-            }
+        .about-kicker::before {
+            content: '';
+            width: 16px;
+            height: 2px;
+            border-radius: 2px;
+            background: var(--brand-amber);
+        }
 
-        .about-hero h1 {
+        .about-authority {
+            font-size: 0.82rem;
+            color: rgba(255, 255, 255, 0.66);
+            margin-top: 0.15rem;
+        }
+
+        .about-masthead h1 {
             font-family: 'Playfair Display', Georgia, serif;
-            font-size: 2rem;
+            font-size: clamp(1.75rem, 2.8vw, 2.35rem);
             font-weight: 700;
-            line-height: 1.2;
-            margin: 0 0 0.75rem;
+            line-height: 1.15;
+            letter-spacing: -0.01em;
             color: #ffffff;
+            margin: 0 0 0.85rem;
         }
 
-        .about-hero p {
-            font-size: 0.96rem;
-            color: rgba(255, 255, 255, 0.8);
-            max-width: 680px;
+        .about-lead {
+            font-size: 0.95rem;
             line-height: 1.65;
-            margin-bottom: 1.5rem;
+            color: rgba(255, 255, 255, 0.8);
+            max-width: 58ch;
+            margin: 0 0 1.6rem;
         }
 
-        .about-hero-actions {
+        .about-actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.75rem;
+            gap: 0.65rem;
         }
 
         .btn-about-primary {
             display: inline-flex;
             align-items: center;
-            gap: 0.45rem;
-            padding: 0.62rem 1.25rem;
-            border-radius: 10px;
+            gap: 0.5rem;
+            padding: 0.62rem 1.2rem;
+            border-radius: 9px;
             background: #ffffff;
-            color: var(--brand-navy);
-            font-size: 0.88rem;
+            color: var(--brand-navy-950);
+            font-size: 0.86rem;
             font-weight: 700;
             text-decoration: none;
-            transition: transform 0.15s ease, box-shadow 0.18s ease;
+            transition: background-color 0.16s ease, box-shadow 0.16s ease;
         }
 
-            .btn-about-primary:hover {
-                color: var(--brand-navy);
-                transform: translateY(-1px);
-                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
-            }
+        .btn-about-primary:hover {
+            background: #f1f5f9;
+            color: var(--brand-navy-950);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+        }
 
-        .btn-about-ghost {
+        .btn-about-secondary {
             display: inline-flex;
             align-items: center;
-            gap: 0.45rem;
-            padding: 0.62rem 1.2rem;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.12);
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            gap: 0.5rem;
+            padding: 0.62rem 1.15rem;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.22);
             color: #ffffff;
-            font-size: 0.88rem;
+            font-size: 0.86rem;
             font-weight: 600;
             text-decoration: none;
-            transition: background-color 0.16s ease;
+            transition: background-color 0.16s ease, border-color 0.16s ease;
         }
 
-            .btn-about-ghost:hover {
-                background: rgba(255, 255, 255, 0.2);
-                color: #ffffff;
-            }
+        .btn-about-secondary:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+            color: #ffffff;
+        }
 
-        .about-card {
+        .btn-about-primary:focus-visible,
+        .btn-about-secondary:focus-visible {
+            outline: 2px solid var(--brand-amber);
+            outline-offset: 2px;
+        }
+
+        /* Platform Dossier Inset */
+        .about-dossier {
+            background: rgba(10, 34, 64, 0.48);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 12px;
+            padding: 1.15rem 1.25rem;
+        }
+
+        .about-dossier-title {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--brand-amber);
+            margin-bottom: 0.75rem;
+        }
+
+        .about-dossier-list {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .about-dossier-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 1rem;
+            padding: 0.52rem 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.09);
+            font-size: 0.81rem;
+        }
+
+        .about-dossier-row:first-child {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .about-dossier-row:last-child {
+            padding-bottom: 0;
+        }
+
+        .about-dossier-row dt {
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.58);
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        .about-dossier-row dd {
+            font-weight: 600;
+            color: #ffffff;
+            margin: 0;
+            text-align: right;
+        }
+
+        /* ── Capabilities Specification Ledger ────────────────── */
+        .about-ledger {
             background: var(--surface-card);
             border: 1px solid var(--border-card);
             border-radius: 14px;
-            padding: 1.5rem;
-            height: 100%;
             box-shadow: var(--shadow-card);
+            overflow: hidden;
         }
 
-        .about-card-icon {
-            width: 44px;
-            height: 44px;
-            border-radius: 11px;
-            background: var(--brand-blue-soft);
-            border: 1px solid var(--brand-blue-border);
-            color: var(--brand-blue);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            margin-bottom: 1rem;
+        .about-ledger-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem 1rem;
+            padding: 1.05rem 1.5rem;
+            border-bottom: 1px solid var(--border-card);
+            background: var(--surface-subtle);
         }
 
-        .about-card h3 {
-            font-size: 1.05rem;
+        .about-section-title {
+            font-size: 0.78rem;
             font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
             color: var(--brand-navy);
-            margin-bottom: 0.5rem;
-        }
-
-        .about-card p {
-            font-size: 0.88rem;
-            color: var(--ink-secondary);
-            line-height: 1.6;
             margin: 0;
         }
 
-        .about-pill-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            margin-top: 1rem;
+        .about-section-note {
+            font-size: 0.8rem;
+            color: var(--ink-muted);
         }
 
-        .about-pill {
+        .about-ledger-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .about-cap-cell {
+            padding: 1.65rem 1.5rem;
+            border-right: 1px solid var(--border-card);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .about-cap-cell:last-child {
+            border-right: none;
+        }
+
+        .about-cap-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .about-cap-index {
             display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
-            padding: 0.32rem 0.75rem;
-            border-radius: 999px;
+            gap: 0.55rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .about-cap-index span {
+            color: var(--brand-blue);
+            font-weight: 800;
+        }
+
+        .about-cap-meta i {
+            font-size: 1.05rem;
+            color: var(--brand-navy);
+            opacity: 0.72;
+        }
+
+        .about-cap-cell h3 {
+            font-size: 1.06rem;
+            font-weight: 700;
+            color: var(--brand-navy);
+            margin: 0 0 0.55rem;
+            letter-spacing: -0.01em;
+        }
+
+        .about-cap-cell p {
+            font-size: 0.875rem;
+            line-height: 1.62;
+            color: var(--ink-secondary);
+            margin: 0 0 1.15rem;
+        }
+
+        .about-cap-points {
+            list-style: none;
+            margin: auto 0 0;
+            padding: 0.85rem 0 0;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .about-cap-points li {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--ink-primary);
+        }
+
+        .about-cap-points li::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--brand-amber);
+            flex-shrink: 0;
+        }
+
+        /* ── Operations Workflow Strip ────────────────────────── */
+        .about-flow {
+            background: var(--surface-card);
+            border: 1px solid var(--border-card);
+            border-radius: 14px;
+            padding: 1.25rem 1.5rem;
+            box-shadow: var(--shadow-card);
+        }
+
+        .about-flow-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .about-flow-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.85rem;
+        }
+
+        .about-flow-step {
+            background: var(--surface-subtle);
+            border: 1px solid #edf2f8;
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            position: relative;
+        }
+
+        .about-flow-num {
+            font-size: 0.7rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--brand-blue);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 0.3rem;
+        }
+
+        .about-flow-title {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--brand-navy);
+            margin-bottom: 0.2rem;
+        }
+
+        .about-flow-desc {
+            font-size: 0.78rem;
+            line-height: 1.48;
+            color: var(--ink-muted);
+            margin: 0;
+        }
+
+        /* ── Mission & Vision Split ───────────────────────────── */
+        .about-principles {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+
+        .about-principle-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-card);
+            border-top: 3px solid var(--brand-navy);
+            border-radius: 14px;
+            padding: 1.65rem 1.75rem;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .about-principle-card--vision {
+            border-top-color: var(--brand-amber);
+        }
+
+        .about-principle-kicker {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+            margin-bottom: 0.4rem;
+        }
+
+        .about-principle-card h2 {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: var(--brand-navy);
+            margin: 0 0 0.75rem;
+        }
+
+        .about-principle-card p {
+            font-size: 0.9rem;
+            line-height: 1.68;
+            color: var(--ink-secondary);
+            margin: 0 0 1.25rem;
+        }
+
+        .about-commitments {
+            list-style: none;
+            margin: auto 0 0;
+            padding: 0;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .about-commitments li {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.52rem 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.83rem;
+            font-weight: 600;
+            color: var(--brand-navy);
+        }
+
+        .about-commitments li:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .about-commitments i {
+            color: var(--brand-blue);
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        .about-principle-card--vision .about-commitments i {
+            color: #b45309;
+        }
+
+        /* ── Institutional Colophon & Support ─────────────────── */
+        .about-colophon {
+            background: var(--surface-card);
+            border: 1px solid var(--border-card);
+            border-radius: 14px;
+            padding: 1.25rem 1.5rem;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem 1.5rem;
+        }
+
+        .about-colophon-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .about-colophon-text {
+            font-size: 0.84rem;
+            color: var(--ink-secondary);
+            line-height: 1.55;
+            margin: 0;
+        }
+
+        .about-colophon-text strong {
+            color: var(--brand-navy);
+            font-weight: 600;
+        }
+
+        .about-support-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+        }
+
+        .about-support-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.48rem 0.85rem;
+            border-radius: 8px;
             background: var(--surface-subtle);
             border: 1px solid var(--border-subtle);
             color: var(--brand-navy);
-            font-size: 0.78rem;
+            font-size: 0.82rem;
             font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+        }
+
+        .about-support-link:hover {
+            background: var(--brand-blue-soft);
+            border-color: var(--brand-blue-border);
+            color: var(--brand-blue);
+        }
+
+        .about-support-link i {
+            color: var(--brand-blue);
+            font-size: 0.86rem;
+        }
+
+        /* ── Responsive ───────────────────────────────────────── */
+        @@media (max-width: 991.98px) {
+            .about-masthead {
+                padding: 1.85rem 1.6rem;
+            }
+
+            .about-masthead-grid {
+                grid-template-columns: 1fr;
+                gap: 1.5rem;
+            }
+
+            .about-ledger-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .about-cap-cell {
+                border-right: none;
+                border-bottom: 1px solid var(--border-card);
+            }
+
+            .about-cap-cell:last-child {
+                border-bottom: none;
+            }
+
+            .about-flow-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .about-principles {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @@media (max-width: 575.98px) {
+            .about-masthead {
+                padding: 1.5rem 1.25rem;
+            }
+
+            .about-flow-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .about-principle-card {
+                padding: 1.35rem 1.25rem;
+            }
+
+            .about-dossier-row {
+                flex-direction: column;
+                gap: 0.15rem;
+            }
+
+            .about-dossier-row dd {
+                text-align: left;
+            }
+
+            .about-actions a {
+                width: 100%;
+                justify-content: center;
+            }
         }
     </style>
 }
 
 <div class="about-wrap">
-    <section class="about-hero">
-        <div class="d-flex align-items-center gap-3 mb-3">
-            <img src="~/images/alegrialogo2025.jpeg" alt="Alegria Canyoneering Logo"
-                 style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:2.5px solid rgba(255,255,255,0.35);" />
+
+    <!-- ── Masthead ────────────────────────────────────────── -->
+    <section class="about-masthead" aria-labelledby="aboutTitle">
+        <div class="about-masthead-grid">
             <div>
-                <div class="about-kicker mb-0">Web Booking Platform</div>
-                <div style="font-size:0.84rem;color:rgba(255,255,255,0.7);">Municipality of Alegria · Cebu Tourism Operations</div>
+                <div class="about-brand-lockup">
+                    <div class="about-crest">
+                        <img src="~/images/alegrialogo2025.jpeg" alt="Alegria Canyoneering Crest" />
+                    </div>
+                    <div>
+                        <div class="about-kicker">Web Booking Platform</div>
+                        <div class="about-authority">Municipality of Alegria · Cebu Tourism Operations</div>
+                    </div>
+                </div>
+
+                <h1 id="aboutTitle">Alegria Canyoneering Web Booking</h1>
+                <p class="about-lead">
+                    A unified operations platform built to coordinate guest reservations, QR wristband verification,
+                    fair FIFO guide and driver dispatching, and official tourism reporting across Alegria.
+                </p>
+
+                <div class="about-actions">
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn-about-primary">
+                        <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+                        <span>Back to Dashboard</span>
+                    </a>
+                    <a asp-controller="Reserve" asp-action="BookedGuest" class="btn-about-secondary">
+                        <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+                        <span>View Booked Guests</span>
+                    </a>
+                </div>
             </div>
-        </div>
-        <h1>Alegria Canyoneering Web Booking</h1>
-        <p>
-            A unified booking and operations platform designed to streamline guest reservations, QR wristband check-ins,
-            FIFO guide and driver dispatching, and tourism reporting for operators and local administrators in Alegria.
-        </p>
-        <div class="about-hero-actions">
-            <a asp-controller="Dashboard" asp-action="Index" class="btn-about-primary">
-                <i class="bi bi-grid-1x2-fill"></i>
-                <span>Back to Dashboard</span>
-            </a>
-            <a asp-controller="Reserve" asp-action="BookedGuest" class="btn-about-ghost">
-                <i class="bi bi-clipboard2-check"></i>
-                <span>View Booked Guests</span>
-            </a>
+
+            <aside class="about-dossier" aria-label="Platform overview details">
+                <div class="about-dossier-title">System Profile</div>
+                <dl class="about-dossier-list">
+                    <div class="about-dossier-row">
+                        <dt>Jurisdiction</dt>
+                        <dd>Municipality of Alegria, Cebu</dd>
+                    </div>
+                    <div class="about-dossier-row">
+                        <dt>Core Scope</dt>
+                        <dd>Bookings · QR Check-In · Dispatch</dd>
+                    </div>
+                    <div class="about-dossier-row">
+                        <dt>Queue Model</dt>
+                        <dd>FIFO Guide &amp; Driver Rotation</dd>
+                    </div>
+                    <div class="about-dossier-row">
+                        <dt>Publisher</dt>
+                        <dd>JustClick Integrated Solutions</dd>
+                    </div>
+                </dl>
+            </aside>
         </div>
     </section>
 
-    <div class="row g-3 mb-3">
-        <div class="col-md-4">
-            <div class="about-card">
-                <div class="about-card-icon"><i class="bi bi-calendar-check-fill"></i></div>
+    <!-- ── Capabilities Ledger ─────────────────────────────── -->
+    <section class="about-ledger" aria-labelledby="capabilitiesHeading">
+        <div class="about-ledger-head">
+            <h2 class="about-section-title" id="capabilitiesHeading">Core Platform Capabilities</h2>
+            <span class="about-section-note">Three integrated modules powering daily canyoneering operations</span>
+        </div>
+
+        <div class="about-ledger-grid">
+            <article class="about-cap-cell">
+                <div class="about-cap-meta">
+                    <span class="about-cap-index"><span>01</span> Reservations</span>
+                    <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                </div>
                 <h3>Streamlined Bookings</h3>
                 <p>
                     Create guest batches, manage anticipated drafts, confirm reservations, and generate batch QR codes
                     for fast on-site arrival verification.
                 </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="about-card">
-                <div class="about-card-icon"><i class="bi bi-diagram-3-fill"></i></div>
+                <ul class="about-cap-points">
+                    <li>Anticipated drafts &amp; batch guest entry</li>
+                    <li>Batch QR codes &amp; wristband printouts</li>
+                </ul>
+            </article>
+
+            <article class="about-cap-cell">
+                <div class="about-cap-meta">
+                    <span class="about-cap-index"><span>02</span> Dispatch Queue</span>
+                    <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                </div>
                 <h3>Fair FIFO Dispatching</h3>
                 <p>
                     Coordinate local guides, outside guides, and drivers using transparent first-in-first-out rotation
                     queues with live attendance and DTR tracking.
                 </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="about-card">
-                <div class="about-card-icon"><i class="bi bi-file-earmark-bar-graph-fill"></i></div>
+                <ul class="about-cap-points">
+                    <li>First-in-first-out guide &amp; driver ordering</li>
+                    <li>Attendance &amp; Daily Time Record logs</li>
+                </ul>
+            </article>
+
+            <article class="about-cap-cell">
+                <div class="about-cap-meta">
+                    <span class="about-cap-index"><span>03</span> Analytics</span>
+                    <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i>
+                </div>
                 <h3>Tourism Reporting</h3>
                 <p>
                     Export structured PDF and Excel reports covering guest demographics, nationality totals, area
                     distribution, operator performance, and personnel attendance.
                 </p>
-            </div>
+                <ul class="about-cap-points">
+                    <li>Guest, nationality, area &amp; operator totals</li>
+                    <li>Print-ready PDF and Excel exports</li>
+                </ul>
+            </article>
         </div>
-    </div>
+    </section>
 
-    <div class="row g-3">
-        <div class="col-md-6">
-            <div class="about-card">
-                <div class="about-card-icon"><i class="bi bi-compass-fill"></i></div>
-                <h3>Our Mission</h3>
-                <p>
-                    To deliver a seamless and reliable booking experience that empowers Alegria tourism operators,
-                    supports fair local dispatch operations, and enhances every guest's canyoneering journey.
-                </p>
-                <div class="about-pill-list">
-                    <span class="about-pill"><i class="bi bi-check2"></i> Real-time Coordination</span>
-                    <span class="about-pill"><i class="bi bi-check2"></i> QR Check-In</span>
-                    <span class="about-pill"><i class="bi bi-check2"></i> Transparent Dispatch</span>
-                </div>
+    <!-- ── Operational Flow Strip ──────────────────────────── -->
+    <section class="about-flow" aria-labelledby="workflowHeading">
+        <div class="about-flow-head">
+            <h2 class="about-section-title" id="workflowHeading">End-to-End Operational Flow</h2>
+            <span class="about-section-note">From operator pre-booking to verified municipal reporting</span>
+        </div>
+
+        <div class="about-flow-grid">
+            <div class="about-flow-step">
+                <div class="about-flow-num">Stage 01</div>
+                <div class="about-flow-title">Draft &amp; Reserve</div>
+                <p class="about-flow-desc">Operators register guest batches and lock in scheduled arrival slots.</p>
+            </div>
+            <div class="about-flow-step">
+                <div class="about-flow-num">Stage 02</div>
+                <div class="about-flow-title">QR Check-In</div>
+                <p class="about-flow-desc">Tourism staff scan batch or guest QR codes to confirm arrivals on site.</p>
+            </div>
+            <div class="about-flow-step">
+                <div class="about-flow-num">Stage 03</div>
+                <div class="about-flow-title">FIFO Dispatch</div>
+                <p class="about-flow-desc">Confirmed groups are matched fairly with guides and drivers in queue order.</p>
+            </div>
+            <div class="about-flow-step">
+                <div class="about-flow-num">Stage 04</div>
+                <div class="about-flow-title">Audit &amp; Export</div>
+                <p class="about-flow-desc">Administrators generate verified attendance, DTR, and tourism reports.</p>
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="about-card">
-                <div class="about-card-icon"><i class="bi bi-award-fill"></i></div>
-                <h3>Our Vision</h3>
-                <p>
-                    To serve as the trusted digital backbone for eco-tourism operations in Alegria — connecting guests,
-                    accredited operators, guides, and drivers effortlessly with accurate operational insights.
-                </p>
-                <div class="about-pill-list">
-                    <span class="about-pill"><i class="bi bi-shield-check"></i> Role-Based Access</span>
-                    <span class="about-pill"><i class="bi bi-graph-up"></i> Live Analytics</span>
-                    <span class="about-pill"><i class="bi bi-printer"></i> Print-Ready Reports</span>
-                </div>
-            </div>
+    </section>
+
+    <!-- ── Mission & Vision ────────────────────────────────── -->
+    <section class="about-principles" aria-label="Mission and Vision">
+        <article class="about-principle-card">
+            <div class="about-principle-kicker">01 · Purpose</div>
+            <h2>Our Mission</h2>
+            <p>
+                To deliver a seamless and reliable booking experience that empowers Alegria tourism operators,
+                supports fair local dispatch operations, and enhances every guest's canyoneering journey.
+            </p>
+            <ul class="about-commitments">
+                <li><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Real-time operator and desk coordination</span></li>
+                <li><i class="bi bi-qr-code-scan" aria-hidden="true"></i><span>Fast, verifiable QR wristband check-in</span></li>
+                <li><i class="bi bi-arrow-left-right" aria-hidden="true"></i><span>Transparent FIFO guide and driver dispatch</span></li>
+            </ul>
+        </article>
+
+        <article class="about-principle-card about-principle-card--vision">
+            <div class="about-principle-kicker">02 · Direction</div>
+            <h2>Our Vision</h2>
+            <p>
+                To serve as the trusted digital backbone for eco-tourism operations in Alegria — connecting guests,
+                accredited operators, guides, and drivers effortlessly with accurate operational insights.
+            </p>
+            <ul class="about-commitments">
+                <li><i class="bi bi-shield-check" aria-hidden="true"></i><span>Role-based access across operators, staff, and admins</span></li>
+                <li><i class="bi bi-graph-up" aria-hidden="true"></i><span>Live operational visibility and arrival analytics</span></li>
+                <li><i class="bi bi-printer" aria-hidden="true"></i><span>Accurate, print-ready municipal tourism reports</span></li>
+            </ul>
+        </article>
+    </section>
+
+    <!-- ── Institutional Credits & Support ─────────────────── -->
+    <section class="about-colophon" aria-label="Institutional credits and support">
+        <div>
+            <div class="about-colophon-label">Institutional Credits</div>
+            <p class="about-colophon-text">
+                Published by <strong>JustClick Integrated Solutions Inc.</strong> (171 N. Bacalso Avenue, Cebu City)
+                on behalf of the <strong>Municipality of Alegria, Cebu</strong>.
+            </p>
         </div>
-    </div>
+
+        <div class="about-support-links">
+            <a href="mailto:lelis.markanthony@gmail.com" class="about-support-link">
+                <i class="bi bi-envelope" aria-hidden="true"></i>
+                <span>lelis.markanthony@gmail.com</span>
+            </a>
+            <a href="tel:+6324175154" class="about-support-link">
+                <i class="bi bi-telephone" aria-hidden="true"></i>
+                <span>(032) 417-5154</span>
+            </a>
+        </div>
+    </section>
+
 </div>
